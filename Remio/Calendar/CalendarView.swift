@@ -290,10 +290,18 @@ struct CalendarView: View {
         }
     }
 
-    /// The search results in place of the view while there is a query (D-095): upcoming first.
-    @ViewBuilder private func searchOr(_ view: some View) -> some View {
+    /// The search results in place of the view while there is a query (D-095): upcoming first. The ZStack stays the same
+    /// view while what is inside changes: with the switch right under the toolbar, SwiftUI rebuilt the whole toolbar on
+    /// every change of view and the app stood still for about 150 ms.
+    private func searchOr(_ view: some View) -> some View {
         let q = query.trimmingCharacters(in: .whitespaces)
-        if q.isEmpty { view } else { CalSearchResults(query: q) { hit in model.eventToOpen = EventTarget(id: hit.id, rid: nil) } }
+        return ZStack {
+            if q.isEmpty {
+                view.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                CalSearchResults(query: q) { hit in model.eventToOpen = EventTarget(id: hit.id, rid: nil) }
+            }
+        }
     }
 
     /// iPhone's week above the day (IphoneKalDen): a tap picks the day.
