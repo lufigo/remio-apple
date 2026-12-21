@@ -1,5 +1,8 @@
 import RemioCore
 import SwiftUI
+#if os(iOS)
+import GameController
+#endif
 
 /// What the place showing Search Everywhere does for it: the Mac's panel or the iPad's sheet.
 struct SearchHost {
@@ -8,89 +11,115 @@ struct SearchHost {
     var returnToWindow: () -> Void
     /// A result in a window of its own (Mac only).
     var newWindow: ((SearchWindowTarget) -> Void)?
-    /// New Task with nothing typed: the Mac's Quick Entry.
-    var quickEntry: (() -> Void)?
 }
 
 enum SearchWindowTarget { case note(String), list(String) }
+
+/// How the search was opened: from where, and whether it starts narrowed to that place (the search button of a
+/// screen) or everywhere (⌘K).
+struct SearchRequest: Identifiable {
+    let id = UUID()
+    var place: SearchPlace?
+    var narrowed = false
+}
+
+#if os(iOS)
+/// The magnifier of a screen: Search Everywhere narrowed to what the screen shows.
+struct SearchButton: View {
+    var place: SearchPlace?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button { model.search = SearchRequest(place: place, narrowed: true) } label: {
+            Label("Search", systemImage: "magnifyingglass")
+        }
+    }
+}
+#endif
 
 /// Bumped on every show: the view clears its query and plays its entrance.
 @MainActor @Observable
 final class SearchSession {
     var count = 0
+    @ObservationIgnored var request = SearchRequest()
     /// The panel's keys (Mac): the panel hands them here before its text field and the menu bar see them.
     @ObservationIgnored var key: ((SearchKey) -> Bool)?
+
+    init(_ request: SearchRequest = SearchRequest()) { self.request = request }
 }
 
-enum SearchKey { case up, down, openNew, scope(Int) }
-
-/// Where a search looks: everything, or one module (⌘1 to ⌘3).
-private enum SearchScope: String, CaseIterable {
-    case all, tasks, notes
-}
+enum SearchKey { case up, down, openNew, escape, scope, delete }
 
 /// A row of the results.
 private struct Hit: Identifiable, Equatable {
-    enum Kind: Equatable { case note, task, list, folder, event, newTask, newNote, today }
-    enum Group: Int { case recent, best, tasks, notes, events, places, create, actions }
+    enum Kind: Equatable { case note, task, event, recent, searchAll, newTask, newEvent, newNote }
+    enum Group: Int { case events, notes, tasks, recent, actions }
     let id: String
     let kind: Kind
     let group: Group
     let title: String
     var meta = ""
-    /// The text shown in the preview: the note's start, the task's notes.
+    /// The text shown in the preview: the note's text found, the task's notes, the event's place.
     var snippet = ""
-    var when = ""
     var color: Color = .accentColor
     var symbol = "doc.text"
-    /// The task, list, note or folder id.
+    /// The task, note, event, list, calendar or collection id.
     var target = ""
     var listId = ""
     var done = false
-    var shared = false
+
+    var isResult: Bool { kind == .note || kind == .task || kind == .event }
 }
 
-/// Search Everywhere, ⌘K (MacHledaniVse, MacHledaniPrazdne): tasks, notes, lists and folders at once. Tasks, lists
-/// and the notes the tree knows are matched on this device with every letter; the server's full text of notes joins a
-/// moment later. Return opens, ⌘Return opens in a new window (Mac). It keeps the scope, not the query.
+/// Search Everywhere, ⌘K (D-111, as on the web): tasks, notes and events at once, or only what the place it was opened
+/// from holds. Tasks and events are matched on this device, notes by the server. With nothing typed it shows the recent
+/// searches; with nothing found the query can become a task, an event or a note.
 struct SearchEverywhereView: View {
     let session: SearchSession
     let host: SearchHost
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("search.scope") private var scopeRaw = SearchScope.all.rawValue
-    /// The list Quick Entry adds to (Mac settings); elsewhere the first list.
-    @AppStorage("mac.quickEntryList") private var quickList = ""
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compact: Bool { sizeClass == .compact }
+    private var hasKeyboard: Bool { GCKeyboard.coalesced != nil }
     #else
     private let compact = false
+    private let hasKeyboard = true
     #endif
     @State private var query = ""
     @State private var selected: String?
-    @State private var serverHits: [NoteSearchHit] = []
+    @State private var narrowed = false
+    @State private var place: SearchPlace?
+    @State private var noteHits: [NoteSearchHit] = []
+    /// The query the notes on screen were searched for: until it is the one typed, the old ones stay up.
+    @State private var answered = ""
     @State private var offline = false
+    @State private var recent: [String] = []
     /// Task ids in the order of the query they were found for: a task completed here keeps its row until the panel
-    /// closes or the query changes (MacHledaniVse, "Akce na místě").
+    /// closes or the query changes.
     @State private var taskOrder: [String] = []
     @State private var shown = false
     @FocusState private var focused: Bool
 
-    private var scope: SearchScope { SearchScope(rawValue: scopeRaw) ?? .all }
     private var notes: NotesStore? { model.notes }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+    private var pending: Bool { notes != nil && !trimmed.isEmpty && answered != trimmed }
+    private var recentKey: String { "search.recent." + (model.me?.id ?? "") }
+
+    /// The row the keyboard acts on. Without a keyboard nothing looks selected until something is pointed at.
+    private func current(_ rows: [Hit]) -> Hit? { rows.first { $0.id == selected } ?? rows.first }
 
     var body: some View {
         let rows = rows()
-        let current = rows.first { $0.id == selected } ?? rows.first
+        let current = current(rows)
         VStack(spacing: 0) {
             field
-            if notes != nil && !trimmed.isEmpty { scopes(rows) }
+            scopes
             Divider()
             HStack(spacing: 0) {
-                results(rows, current: current)
-                if !trimmed.isEmpty, !compact, let current {
+                results(rows, current: hasKeyboard || selected != nil ? current : nil)
+                if !compact, let current, current.isResult {
                     Divider()
                     SearchPreview(hit: current, query: trimmed, open: { open(current, newWindow: false) },
                                   openNew: canOpenNew(current) ? { open(current, newWindow: true) } : nil)
@@ -98,8 +127,10 @@ struct SearchEverywhereView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            Divider()
-            footer
+            if hasKeyboard {
+                Divider()
+                footer
+            }
         }
         #if os(macOS)
         .frame(width: 780, height: 560)
@@ -108,36 +139,46 @@ struct SearchEverywhereView: View {
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5) }
         #else
         .frame(idealWidth: 780, maxWidth: compact ? .infinity : 780, idealHeight: 560, maxHeight: compact ? .infinity : 560)
+        // swiping down or Esc with something typed must not throw the search away
+        .interactiveDismissDisabled(!query.isEmpty)
         #endif
         .scaleEffect(shown || reduceMotion ? 1 : 0.98)
-        .background { keys(rows, current: current) }
+        .background { keys }
         .onAppear { session.key = { key in handle(key) } }
         .onChange(of: session.count, initial: true) {
             query = ""
             selected = nil
+            place = session.request.place
+            narrowed = session.request.narrowed && place != nil
+            noteHits = []
+            answered = ""
+            offline = false
+            recent = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
             // the field takes the keyboard once the panel or sheet is on screen; set at once it can go to a row
             focused = false
             Task { @MainActor in focused = true }
-            model.loadRecents()
             shown = false
             withAnimation(.snappy(duration: 0.15)) { shown = true }
             if let notes, notes.tree == nil { Task { await notes.refresh() } }
         }
-        .onChange(of: trimmed) {
-            selected = nil
-            taskOrder = model.library.search(trimmed).prefix(8).map(\.id)
-        }
+        .onChange(of: trimmed) { refresh() }
+        .onChange(of: narrowed) { refresh() }
         .task(id: trimmed) {
-            serverHits = []
-            guard notes != nil, trimmed.count >= 2 else { return }
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled, let notes else { return }
+            let q = trimmed
+            guard !q.isEmpty, let notes else { noteHits = []; answered = ""; return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            var found: [NoteSearchHit] = []
+            var failed = false
             do throws(APIError) {
-                serverHits = try await notes.service.searchNotes(trimmed)
-                offline = false
+                found = try await notes.service.searchNotes(q)
             } catch {
-                if case .network = error { offline = true }
+                if case .network = error { failed = true }
             }
+            guard !Task.isCancelled else { return }
+            noteHits = Array(found.prefix(searchNoteLimit))
+            offline = failed
+            answered = q
         }
     }
 
@@ -145,102 +186,104 @@ struct SearchEverywhereView: View {
 
     private var field: some View {
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass").font(.system(size: 20)).foregroundStyle(.secondary)
-            TextField(notes == nil ? "Search tasks and lists" : "Search tasks, notes, lists…", text: $query)
+            Image(systemName: "magnifyingglass").font(.system(size: compact ? 17 : 20)).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Search tasks, notes and events…", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 22))
+                .font(.system(size: compact ? 17 : 22))
                 .focused($focused)
-                .onSubmit { if let hit = rows().first(where: { $0.id == selected }) ?? rows().first { open(hit, newWindow: false) } }
-            if query.isEmpty {
-                Text(verbatim: "⌘K").font(.caption).foregroundStyle(.secondary)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.primary.opacity(0.06), in: .rect(cornerRadius: 5))
-            } else {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28).contentShape(.rect)
+                #if os(iOS)
+                .submitLabel(.search)
+                .onKeyPress(.escape) { _ = handle(.escape); return .handled }
+                .onKeyPress(.tab) { handle(.scope) ? .handled : .ignored }
+                .onKeyPress(.upArrow) { _ = handle(.up); return .handled }
+                .onKeyPress(.downArrow) { _ = handle(.down); return .handled }
+                .onKeyPress(.delete) { handle(.delete) ? .handled : .ignored }
+                #endif
+                .onSubmit {
+                    if let hit = current(rows()) { open(hit, newWindow: false) }
+                    focused = true // the caret stays in the field
+                }
+            if !query.isEmpty {
+                Button { query = ""; focused = true } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        .frame(width: compact ? 44 : 28, height: compact ? 44 : 28).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .focusable(false) // the keyboard stays in the search field; arrows and Return pick
                 .help(Text("Clear"))
                 .accessibilityLabel(Text("Clear"))
             }
+            if compact {
+                Button("Cancel", action: host.close)
+                    .frame(minHeight: 44)
+            }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, compact ? 16 : 20)
         .frame(height: 62)
     }
 
-    private func scopes(_ rows: [Hit]) -> some View {
-        let counted = rowsIgnoringScope().filter { $0.group != .create }
-        return HStack(spacing: 6) {
-            ForEach(Array(SearchScope.allCases.enumerated()), id: \.element) { i, s in
-                let n = counted.filter { matches($0, s) }.count
-                Button { scopeRaw = s.rawValue; selected = nil } label: {
-                    HStack(spacing: 6) {
-                        Text(s.title).fontWeight(.semibold)
-                        Text(verbatim: "\(n)").opacity(0.75).monospacedDigit()
-                        Text(verbatim: "⌘\(i + 1)").font(.caption).opacity(0.7)
-                    }
-                    .font(.system(size: 12.5))
-                    .padding(.horizontal, 12).frame(height: 28)
-                    .foregroundStyle(scope == s ? Color.white : Color.primary)
-                    .background(scope == s ? Color.accentColor : Color.primary.opacity(0.06), in: .capsule)
-                    .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .focusable(false) // the keyboard stays in the search field; arrows and Return pick
-                .accessibilityAddTraits(scope == s ? .isSelected : [])
+    private var scopes: some View {
+        HStack(spacing: 6) {
+            chip("Everywhere", on: !narrowed) { narrowed = false }
+            switch place {
+            case .list: chip("In This List", on: narrowed) { narrowed = true }
+            case .collection: chip("In This Collection", on: narrowed) { narrowed = true }
+            case .calendar: chip("Calendar", on: narrowed) { narrowed = true }
+            case nil: EmptyView()
             }
             Spacer()
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.bottom, 14)
+    }
+
+    private func chip(_ title: LocalizedStringKey, on: Bool, pick: @escaping () -> Void) -> some View {
+        Button { pick(); selected = nil; focused = true } label: {
+            Text(title).font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).frame(height: compact ? 34 : 28)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(on ? Color.accentColor : Color.primary.opacity(0.06), in: .capsule)
+                .frame(minHeight: compact ? 44 : 28)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusable(false) // the keyboard stays in the search field; arrows and Return pick
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func results(_ rows: [Hit], current: Hit?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if !trimmed.isEmpty && !pending && !rows.contains(where: \.isResult) {
+                        Text("Nothing found").font(.headline).foregroundStyle(.secondary).padding(12)
+                    }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, hit in
-                        if i == 0 || rows[i - 1].group != hit.group {
-                            header(hit.group, count: rows.filter { $0.group == hit.group }.count)
-                        }
+                        if hit.group != .actions && (i == 0 || rows[i - 1].group != hit.group) { header(hit.group) }
                         SearchRow(hit: hit, query: trimmed, selected: hit.id == current?.id,
                                   toggle: hit.kind == .task ? { toggle(hit) } : nil,
+                                  forget: hit.kind == .recent ? { forget(hit.title) } : nil,
                                   pick: { open(hit, newWindow: false) })
                             .id(hit.id)
                             .onHover { if $0 { selected = hit.id } }
                     }
-                    if offline && notes != nil && !trimmed.isEmpty {
-                        Label("The full text of notes needs a connection.", systemImage: "wifi.slash")
+                    if offline && !trimmed.isEmpty {
+                        Label("Notes cannot be searched without a connection.", systemImage: "wifi.slash")
                             .font(.caption).foregroundStyle(.secondary).padding(12)
                     }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
             }
-            .overlay {
-                if rows.isEmpty { emptyState }
-            }
             .onChange(of: selected) { if let selected { proxy.scrollTo(selected) } }
         }
     }
 
-    private func header(_ g: Hit.Group, count: Int) -> some View {
-        HStack {
-            Text(g.title)
-            Spacer()
-            if g == .tasks || g == .notes || g == .places { Text(verbatim: "\(count)").fontWeight(.regular) }
-        }
-        .font(.system(size: 11.5, weight: .bold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 4) {
-            Text("Nothing found").font(.headline)
-            Text(notes == nil ? "Searched in tasks and lists" : "Searched in tasks, notes and lists").font(.callout).foregroundStyle(.secondary)
-        }
+    private func header(_ g: Hit.Group) -> some View {
+        Text(g.title)
+            .font(.system(size: 11.5, weight: .bold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var footer: some View {
@@ -248,9 +291,9 @@ struct SearchEverywhereView: View {
             hint("↑ ↓", "Select")
             hint("↩", "Open")
             if !trimmed.isEmpty && host.newWindow != nil { hint("⌘↩", "In New Window") }
-            if notes != nil && !trimmed.isEmpty { hint("⌘1–3", "Scope") }
+            if place != nil { hint("⇥", "Scope") }
             Spacer()
-            hint("esc", "Close")
+            hint("esc", query.isEmpty ? "Close" : "Clear")
         }
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
@@ -266,36 +309,33 @@ struct SearchEverywhereView: View {
         }
     }
 
-    /// The keyboard: arrows move the selection, ⌘Return opens in a new window, ⌘1 to ⌘3 pick the scope. Buttons, not
-    /// key presses, so they win over the text field and the menu bar's own ⌘1 and ⌘Return.
-    private func keys(_ rows: [Hit], current: Hit?) -> some View {
-        ZStack {
-            Button("") { move(rows, current, by: 1) }.keyboardShortcut(.downArrow, modifiers: [])
-            Button("") { move(rows, current, by: -1) }.keyboardShortcut(.upArrow, modifiers: [])
-            Button("") { if let current, canOpenNew(current) { open(current, newWindow: true) } }.keyboardShortcut(.return, modifiers: .command)
-            if notes != nil {
-                ForEach(Array(SearchScope.allCases.enumerated()), id: \.element) { i, s in
-                    Button("") { scopeRaw = s.rawValue; selected = nil }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
-                }
-            }
-        }
-        .opacity(0)
-        .accessibilityHidden(true)
+    // MARK: keys
+
+    /// ⌘Return opens in a new window: a button, so it wins over the menu bar's own. The iPad's other keys are on the
+    /// field; the Mac's panel takes them all before the field does.
+    private var keys: some View {
+        Button("") { _ = handle(.openNew) }.keyboardShortcut(.return, modifiers: .command)
+            .opacity(0)
+            .accessibilityHidden(true)
     }
 
-    /// A key the Mac panel caught first; false lets it go on to the field.
+    /// False lets the key go on to the field.
     private func handle(_ key: SearchKey) -> Bool {
         let rows = rows()
-        let current = rows.first { $0.id == selected } ?? rows.first
+        let current = current(rows)
         switch key {
         case .down: move(rows, current, by: 1)
         case .up: move(rows, current, by: -1)
         case .openNew:
-            guard let current, canOpenNew(current) else { return true }
-            open(current, newWindow: true)
-        case .scope(let i):
-            guard notes != nil, SearchScope.allCases.indices.contains(i) else { return false }
-            scopeRaw = SearchScope.allCases[i].rawValue; selected = nil
+            if let current, canOpenNew(current) { open(current, newWindow: true) }
+        case .escape:
+            if query.isEmpty { host.close() } else { query = "" }
+        case .scope:
+            guard place != nil else { return false }
+            narrowed.toggle(); selected = nil
+        case .delete:
+            guard query.isEmpty, let current, current.kind == .recent else { return false }
+            forget(current.title)
         }
         return true
     }
@@ -303,212 +343,149 @@ struct SearchEverywhereView: View {
     private func move(_ rows: [Hit], _ current: Hit?, by step: Int) {
         guard !rows.isEmpty else { return }
         let i = rows.firstIndex { $0.id == current?.id } ?? 0
-        selected = rows[max(0, min(rows.count - 1, i + step))].id
+        selected = rows[(i + step + rows.count) % rows.count].id
     }
 
     // MARK: results
 
-    private func matches(_ hit: Hit, _ s: SearchScope) -> Bool {
-        switch s {
-        case .all: true
-        case .tasks: hit.kind == .task || hit.kind == .list
-        case .notes: hit.kind == .note || hit.kind == .folder
-        }
+    private func refresh() {
+        selected = nil
+        var listId: String?
+        if narrowed, case .list(let id) = place { listId = id }
+        taskOrder = model.library.globalSearch(trimmed, listId: listId).map(\.id)
     }
 
     private func rows() -> [Hit] {
-        let all = rowsIgnoringScope()
-        guard !trimmed.isEmpty else { return all }
-        return all.filter { $0.group == .create || matches($0, scope) }
+        guard !trimmed.isEmpty else {
+            return recent.map { Hit(id: "r:" + $0, kind: .recent, group: .recent, title: $0, color: .gray, symbol: "clock") }
+        }
+        let hits = searchGroupOrder(place: place, narrowed: narrowed).flatMap { kind in
+            switch kind {
+            case .event: eventHits()
+            case .note: noteRows()
+            case .task: taskOrder.compactMap { model.library.task($0) }.map(taskHit)
+            }
+        }
+        return hits.isEmpty && !pending ? actionRows() : hits
     }
 
-    private func rowsIgnoringScope() -> [Hit] {
-        let lib = model.library
-        guard !trimmed.isEmpty else { return recentRows() + actionRows() }
-        var tasks = taskOrder.compactMap { lib.task($0) }.map { taskHit($0, group: .tasks) }
-        var noteHits: [Hit] = []
-        var places: [Hit] = lib.searchLists(trimmed).prefix(4).map { listHit($0, group: .places) }
-        if let tree = notes?.tree {
-            var seen = Set<String>()
-            for n in tree.searchNotes(trimmed).prefix(8) {
-                seen.insert(n.id)
-                noteHits.append(noteHit(n, tree: tree))
-            }
-            for h in serverHits where !seen.contains(h.id) && noteHits.count < 10 {
-                noteHits.append(Hit(id: "n:" + h.id, kind: .note, group: .notes, title: displayTitle(h.title),
-                                    meta: [String(localized: "Note"), tree.collection(h.collectionId)?.name].compactMap { $0 }.joined(separator: " · "),
-                                    snippet: h.snippet, color: .orange, symbol: "doc.text", target: h.id))
-            }
-            places += tree.searchFolders(trimmed).prefix(4).map { f in
-                Hit(id: "f:" + f.id, kind: .folder, group: .places, title: f.title,
-                    meta: [String(localized: "Folder"), tree.collection(f.collectionId)?.name].compactMap { $0 }.joined(separator: " · "),
-                    snippet: String(localized: "\(tree.noteCount(.folder(f.id))) notes"), color: .gray, symbol: "folder", target: f.id)
-            }
+    private func eventHits() -> [Hit] {
+        searchEvents(model.cal, query: trimmed, today: CalDay.today(), limit: searchEventLimit).map { h in
+            let when = [CalSearchResults.when(h), h.recurring ? String(localized: "Repeats") : nil].compactMap { $0 }.joined(separator: " · ")
+            return Hit(id: "e:" + h.id, kind: .event, group: .events, title: h.title.isEmpty ? String(localized: "New Event") : h.title,
+                       meta: [h.calendarName, when].joined(separator: " · "), snippet: h.location,
+                       color: model.cal.calMap[h.calendarId]?.tint ?? .gray, symbol: "calendar", target: h.id)
         }
-        // the best match: the first whose title holds the query, a note, an open task or a list, in that order
-        var best: Hit?
-        let words = SearchText.words(trimmed)
-        for pool in [0, 1, 2] where best == nil {
-            switch pool {
-            case 0: if let i = noteHits.firstIndex(where: { SearchText.matches(words, $0.title) }) { best = noteHits.remove(at: i) }
-            case 1: if let i = tasks.firstIndex(where: { !$0.done && SearchText.matches(words, $0.title) }) { best = tasks.remove(at: i) }
-            default: if let i = places.firstIndex(where: { $0.kind == .list }) { best = places.remove(at: i) }
-            }
-        }
-        let bestRow = best.map { b in
-            var b = b
-            b = Hit(id: b.id, kind: b.kind, group: .best, title: b.title, meta: b.meta, snippet: b.snippet, when: b.when, color: b.color,
-                    symbol: b.symbol, target: b.target, listId: b.listId, done: b.done, shared: b.shared)
-            return b
-        }
-        // events of the calendar, upcoming first (D-095)
-        let events: [Hit] = searchEvents(model.cal, query: trimmed, today: CalDay.today(), limit: 6).map { h in
-            Hit(id: "e:" + h.id, kind: .event, group: .events, title: h.title.isEmpty ? String(localized: "New Event") : h.title,
-                meta: [String(localized: "Event"), CalSearchResults.when(h), h.calendarName].joined(separator: " · "),
-                snippet: h.location, when: CalSearchResults.when(h), color: model.cal.calMap[h.calendarId]?.tint ?? .gray,
-                symbol: "calendar", target: h.id)
-        }
-        return (bestRow.map { [$0] } ?? []) + tasks + noteHits + events + places + createRows()
     }
 
-    private func taskHit(_ t: TaskItem, group: Hit.Group) -> Hit {
+    private func noteRows() -> [Hit] {
+        let tree = notes?.tree
+        var here: String?
+        if narrowed, case .collection(let id) = place { here = id }
+        return noteHits.filter { here == nil || $0.collectionId == here }.map { h in
+            var path: [String] = []
+            if let tree {
+                if let name = tree.collection(h.collectionId)?.name { path.append(name) }
+                path += tree.ancestry(h.id).dropFirst().reversed().map(\.title)
+            }
+            return Hit(id: "n:" + h.id, kind: .note, group: .notes, title: displayTitle(h.title), meta: path.joined(separator: " › "), snippet: h.snippet,
+                       color: .orange, symbol: "doc.text", target: h.id)
+        }
+    }
+
+    private func taskHit(_ t: TaskItem) -> Hit {
         let lib = model.library
         let list = lib.list(t.listId)
         let when = t.remindDate.map { [DateText.day($0, today: lib.today), t.remindTime.map(DateText.time)].compactMap { $0 }.joined(separator: " ") }
-        let tags = model.extras.tags(of: t.id, in: t.listId).map { "#" + $0.name }
-        return Hit(id: "t:" + t.id, kind: .task, group: group, title: t.title,
-                   meta: ([list?.name, when] .compactMap { $0 } + tags).joined(separator: " · "),
-                   snippet: t.notes, when: when ?? "", color: Color(hex: list?.color), symbol: "circle",
+        return Hit(id: "t:" + t.id, kind: .task, group: .tasks, title: t.title,
+                   meta: [list?.name, when].compactMap { $0 }.joined(separator: " · "),
+                   snippet: t.notes, color: Color(hex: list?.color), symbol: "circle",
                    target: t.id, listId: t.listId, done: t.isDone)
     }
 
-    private func listHit(_ l: TaskList, group: Hit.Group) -> Hit {
-        let open = model.library.tasks.filter { $0.listId == l.id && !$0.isDone && $0.parentId == nil }.count
-        return Hit(id: "l:" + l.id, kind: .list, group: group, title: l.name,
-                   meta: String(localized: "List · \(open) open"), snippet: String(localized: "\(open) open tasks"),
-                   color: Color(hex: l.color), symbol: "list.bullet", target: l.id, shared: model.extras.isShared(l.id))
-    }
-
-    private func noteHit(_ n: NoteListItem, tree: NoteTree) -> Hit {
-        let place = tree.node(n.id).flatMap { node in
-            ([tree.collection(node.collectionId)?.name] + tree.ancestry(node.id).dropFirst().reversed().map(\.title)).compactMap { $0 }.joined(separator: " › ")
-        } ?? n.sharedBy.map { String(localized: "Shared by \($0)") }
-        return Hit(id: "n:" + n.id, kind: .note, group: .notes, title: displayTitle(n.title),
-                   meta: [String(localized: "Note"), place].compactMap { $0 }.joined(separator: " · "),
-                   snippet: n.preview, when: n.changedAt.map { String(localized: "Changed \($0.formatted(date: .abbreviated, time: .shortened))") } ?? "",
-                   color: .orange, symbol: "doc.text", target: n.id, shared: n.sharedBy != nil)
-    }
-
-    private func createRows() -> [Hit] {
-        let list = model.library.list(quickList) ?? model.library.lists.first
-        var out: [Hit] = []
-        if let list {
-            out.append(Hit(id: "+t", kind: .newTask, group: .create, title: String(localized: "New Task “\(trimmed)”"),
-                           meta: String(localized: "in the list \(list.name)"), snippet: String(localized: "The text goes through smart entry, as in Quick Entry."),
-                           color: .accentColor, symbol: "plus", listId: list.id))
-        }
-        if let collection = noteCollection() {
-            out.append(Hit(id: "+n", kind: .newNote, group: .create, title: String(localized: "New Note “\(trimmed)”"),
-                           meta: String(localized: "in the collection \(collection.name)"), snippet: String(localized: "The text becomes the title of the new note."),
-                           color: .orange, symbol: "plus", target: collection.id))
-        }
-        return out
-    }
-
-    private func noteCollection() -> NoteCollection? {
-        notes?.tree?.collections.first { $0.role != .viewer }
-    }
-
-    private func recentRows() -> [Hit] {
-        let lib = model.library
-        let tree = notes?.tree
-        return model.recents.compactMap { r -> Hit? in
-            switch r {
-            case .task(let id): return lib.task(id).map { taskHit($0, group: .recent) }
-            case .list(let id): return lib.list(id).map { listHit($0, group: .recent) }
-            case .note(let id):
-                guard let tree else { return nil }
-                if let n = tree.node(id), n.isNote, let item = tree.notes(in: .collection(n.collectionId)).first(where: { $0.id == id }) {
-                    var h = noteHit(item, tree: tree); h = regroup(h, .recent); return h
-                }
-                return nil
-            }
-        }
-        .map { regroup($0, .recent) }
-        .prefix(5).map { $0 }
-    }
-
+    /// No dead ends: with nothing found the query can become a task, an event or a note, each only where it has a
+    /// list, a calendar or a collection to go to.
     private func actionRows() -> [Hit] {
         var out: [Hit] = []
-        if host.quickEntry != nil {
-            out.append(Hit(id: "+t", kind: .newTask, group: .actions, title: String(localized: "New Task"), meta: "", color: .accentColor, symbol: "plus"))
+        if narrowed {
+            out.append(Hit(id: "all", kind: .searchAll, group: .actions, title: String(localized: "Search Everywhere"), symbol: "magnifyingglass"))
         }
-        if noteCollection() != nil {
-            out.append(Hit(id: "+n", kind: .newNote, group: .actions, title: String(localized: "New Note"), meta: "", color: .orange, symbol: "plus"))
+        var openList: TaskList?
+        if case .list(let id) = place { openList = model.library.list(id) }
+        if let list = openList ?? model.library.lists.first {
+            out.append(Hit(id: "+t", kind: .newTask, group: .actions, title: String(localized: "New Task “\(trimmed)”"),
+                           meta: String(localized: "in the list \(list.name)"), symbol: "checklist", listId: list.id))
         }
-        out.append(Hit(id: "today", kind: .today, group: .actions, title: String(localized: "Go to Today"), meta: "", color: .accentColor, symbol: "calendar"))
+        if let c = model.cal.calendar(preferred: model.me?.prefs?.defaultCalendarId) {
+            out.append(Hit(id: "+e", kind: .newEvent, group: .actions, title: String(localized: "New Event “\(trimmed)”"),
+                           meta: String(localized: "in the calendar \(c.name)"), color: c.tint, symbol: "calendar.badge.plus", target: c.id))
+        }
+        let writable = notes?.tree?.collections.filter { $0.role != .viewer } ?? []
+        var openCollection: NoteCollection?
+        if case .collection(let id) = place { openCollection = writable.first { $0.id == id } }
+        if let c = openCollection ?? writable.first {
+            out.append(Hit(id: "+n", kind: .newNote, group: .actions, title: String(localized: "New Note “\(trimmed)”"),
+                           meta: String(localized: "in the collection \(c.name)"), color: .orange, symbol: "square.and.pencil", target: c.id))
+        }
         return out
-    }
-
-    private func regroup(_ h: Hit, _ g: Hit.Group) -> Hit {
-        Hit(id: h.id, kind: h.kind, group: g, title: h.title, meta: h.meta, snippet: h.snippet, when: h.when, color: h.color,
-            symbol: h.symbol, target: h.target, listId: h.listId, done: h.done, shared: h.shared)
     }
 
     // MARK: actions
 
     private func canOpenNew(_ hit: Hit) -> Bool {
-        host.newWindow != nil && (hit.kind == .note || hit.kind == .list || hit.kind == .task)
+        host.newWindow != nil && (hit.kind == .note || hit.kind == .task)
     }
 
     private func toggle(_ hit: Hit) {
         if let t = model.library.task(hit.target) { model.toggleDone(t) }
     }
 
+    private func save(_ list: [String]) {
+        recent = list
+        UserDefaults.standard.set(list, forKey: recentKey)
+    }
+
+    private func forget(_ title: String) {
+        save(RecentSearches.removing(title, from: recent))
+        selected = nil
+        focused = true
+    }
+
     private func open(_ hit: Hit, newWindow: Bool) {
+        switch hit.kind {
+        case .recent: query = hit.title; focused = true; return
+        case .searchAll: narrowed = false; focused = true; return
+        default: break
+        }
+        save(RecentSearches.adding(trimmed, to: recent))
         if newWindow, let window = host.newWindow {
-            switch hit.kind {
-            case .note: window(.note(hit.target)); model.opened(.note(hit.target))
-            case .list: window(.list(hit.target)); model.opened(.list(hit.target))
-            case .task: window(.list(hit.listId)); model.opened(.task(hit.target))
-            default: break
-            }
+            if hit.kind == .note { window(.note(hit.target)) } else if hit.kind == .task { window(.list(hit.listId)) }
             return
         }
         switch hit.kind {
         case .task:
             host.returnToWindow(); model.module = .tasks; model.taskToOpen = hit.target
-        case .list:
-            host.returnToWindow(); model.module = .tasks; model.placeToOpen = .list(hit.target)
-        case .today:
-            host.returnToWindow(); model.module = .tasks; model.placeToOpen = .smart(.today)
         case .event:
             host.returnToWindow(); model.module = .calendar; model.eventToOpen = EventTarget(id: hit.target, rid: nil)
-        case .note, .folder:
+        case .note:
             host.returnToWindow(); model.module = .notes; model.noteToOpen = hit.target
         case .newTask:
-            if trimmed.isEmpty { host.quickEntry?(); return }
             guard let id = model.addSmartTask(trimmed, to: hit.listId) else { return }
             host.returnToWindow(); model.module = .tasks; model.taskToOpen = id
+        case .newEvent:
+            let times = searchEventTimes()
+            let id = model.createEvent(calendarId: hit.target, fields: newEventFields(title: trimmed, start: times.start, end: times.end, allDay: false))
+            host.returnToWindow(); model.module = .calendar; model.awaitedEvent = id; model.eventToOpen = EventTarget(id: id, rid: nil)
         case .newNote:
-            guard let notes, let collection = noteCollection() else { return }
+            guard let notes else { return }
             let title = trimmed
             host.returnToWindow()
             Task {
-                if let id = await notes.create(.note, in: collection.id, parent: nil, title: title) {
+                if let id = await notes.create(.note, in: hit.target, parent: nil, title: title) {
                     model.module = .notes; model.noteToOpen = id
                 }
             }
-        }
-    }
-}
-
-private extension SearchScope {
-    var title: LocalizedStringKey {
-        switch self {
-        case .all: "All"
-        case .tasks: "Tasks"
-        case .notes: "Notes"
+        case .recent, .searchAll: break
         }
     }
 }
@@ -516,14 +493,11 @@ private extension SearchScope {
 private extension Hit.Group {
     var title: LocalizedStringKey {
         switch self {
-        case .recent: "Recently Opened"
-        case .best: "Top Hit"
-        case .tasks: "Tasks"
-        case .notes: "Notes"
         case .events: "Events"
-        case .places: "Lists and Folders"
-        case .create: "Create"
-        case .actions: "Quick Actions"
+        case .notes: "Notes"
+        case .tasks: "Tasks"
+        case .recent: "Recent Searches"
+        case .actions: ""
         }
     }
 }
@@ -534,6 +508,8 @@ private struct SearchRow: View {
     let query: String
     let selected: Bool
     let toggle: (() -> Void)?
+    /// Removes a recent search.
+    let forget: (() -> Void)?
     let pick: () -> Void
 
     var body: some View {
@@ -554,7 +530,7 @@ private struct SearchRow: View {
                             .background(hit.color, in: .rect(cornerRadius: 8))
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(marked(hit.title, query, selected: selected))
+                        Text(marked(hit.title, hit.isResult ? query : "", selected: selected))
                             .font(.system(size: 13.5, weight: .semibold))
                             .strikethrough(hit.done)
                             .opacity(hit.done ? 0.6 : 1)
@@ -565,7 +541,7 @@ private struct SearchRow: View {
                         }
                     }
                     Spacer(minLength: 8)
-                    if selected {
+                    if selected && forget == nil {
                         HStack(spacing: 4) {
                             Text("Open")
                             Text(verbatim: "↩").padding(.horizontal, 5).background(.white.opacity(0.22), in: .rect(cornerRadius: 4))
@@ -580,6 +556,17 @@ private struct SearchRow: View {
             .buttonStyle(.plain)
             .focusable(false) // the keyboard stays in the search field; arrows and Return pick
             .accessibilityLabel(Text(verbatim: [hit.title, hit.meta].filter { !$0.isEmpty }.joined(separator: ", ")))
+            if let forget {
+                Button(action: forget) {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                        .frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .foregroundStyle(selected ? Color.white : Color.secondary)
+                .help(Text("Remove from Recent Searches"))
+                .accessibilityLabel(Text("Remove \(hit.title) from recent searches"))
+            }
         }
         .foregroundStyle(selected ? .white : .primary)
         .background(selected ? Color.accentColor : .clear, in: .rect(cornerRadius: 10))
@@ -602,9 +589,6 @@ private struct SearchPreview: View {
             }
             if !hit.snippet.isEmpty {
                 Text(marked(hit.snippet, query, selected: false)).font(.system(size: 13)).lineSpacing(2).lineLimit(9)
-            }
-            if !hit.when.isEmpty && hit.kind == .note {
-                Text(verbatim: hit.when).font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             Button(action: open) {
@@ -633,10 +617,7 @@ private struct SearchPreview: View {
         switch hit.kind {
         case .note: "Note"
         case .task: "Task"
-        case .list: "List"
-        case .folder: "Folder"
-        case .event: "Event"
-        case .newTask, .newNote, .today: "Action"
+        default: "Event"
         }
     }
 
@@ -644,29 +625,17 @@ private struct SearchPreview: View {
         switch hit.kind {
         case .note: "Open in Notes"
         case .task: "Open in Tasks"
-        case .list: "Open List"
-        case .folder: "Open Folder"
-        case .event: "Open in Calendar"
-        case .newTask: "Create Task"
-        case .newNote: "Create Note"
-        case .today: "Go to Today"
+        default: "Open in Calendar"
         }
     }
 }
 
-/// The query's words marked in the text, ignoring case and accents: yellow, or lighter on a selected row.
+/// The letters that matched marked in the text: yellow, or lighter on a selected row.
 private func marked(_ text: String, _ query: String, selected: Bool) -> AttributedString {
     var a = AttributedString(text)
-    let folded = SearchText.fold(text)
-    guard !query.isEmpty, folded.count == text.count else { return a }
-    for w in SearchText.words(query) {
-        var from = folded.startIndex
-        while let r = folded.range(of: w, range: from..<folded.endIndex) {
-            let lo = folded.distance(from: folded.startIndex, to: r.lowerBound), len = folded.distance(from: r.lowerBound, to: r.upperBound)
-            let s = a.index(a.startIndex, offsetByCharacters: lo), e = a.index(s, offsetByCharacters: len)
-            a[s..<e].backgroundColor = selected ? Color.white.opacity(0.28) : Color.yellow.opacity(0.45)
-            from = r.upperBound
-        }
+    for r in WordMatch.highlights(text, query) {
+        let s = a.index(a.startIndex, offsetByCharacters: r.lowerBound), e = a.index(s, offsetByCharacters: r.count)
+        a[s..<e].backgroundColor = selected ? Color.white.opacity(0.28) : Color.yellow.opacity(0.45)
     }
     return a
 }

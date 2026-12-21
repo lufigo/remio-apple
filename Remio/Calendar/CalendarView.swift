@@ -45,6 +45,7 @@ struct CalendarView: View {
             open(url)
         }
         .onChange(of: model.cal.events.count) {
+            openRequested()
             // a deleted or moved event closes its detail
             if let s = selection, model.cal.find(id: s.id, rid: s.rid) == nil { selection = nil }
             if let p = popover, model.cal.find(id: p.id, rid: p.rid) == nil { popover = nil }
@@ -52,6 +53,7 @@ struct CalendarView: View {
         .onChange(of: model.eventToOpen) { openRequested() }
         .onAppear { openRequested() }
         .focusedSceneValue(\.calActions, actions)
+        .focusedSceneValue(\.searchPlace, .calendar)
         // a change of a series from dragging or the keyboard waits for this (D-103: the narrowest first)
         .confirmationDialog("This is a repeating event.", isPresented: Binding(get: { model.seriesAsk != nil }, set: { if !$0 { model.answerSeries(nil) } }),
                             titleVisibility: .visible, presenting: model.seriesAsk) { a in
@@ -124,6 +126,10 @@ struct CalendarView: View {
     /// opens its next occurrence from today.
     private func openRequested() {
         guard let target = model.eventToOpen else { return }
+        if target.id == model.awaitedEvent {
+            if !model.cal.events.contains(where: { $0.id == target.id }) { return }
+            model.awaitedEvent = nil
+        }
         model.eventToOpen = nil
         query = ""
         calendars = false
@@ -162,7 +168,6 @@ struct CalendarView: View {
                 .navigationTitle(Text(title))
                 .titleMode(.inline)
                 .toolbar { toolbar }
-                .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
                 .navigationDestination(item: $selection) { EventDetailView(ref: $0) }
                 .sheet(isPresented: $calendars) {
                     NavigationStack {
@@ -206,7 +211,9 @@ struct CalendarView: View {
                 }
                 .navigationTitle(Text(title))
                 .toolbar { toolbar }
+                #if os(macOS)
                 .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
+                #endif
                 .inspector(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
                     if let s = selection {
                         NavigationStack { EventDetailView(ref: s) { selection = nil } }
@@ -308,6 +315,9 @@ struct CalendarView: View {
                 Button { calendars = true } label: { Image(systemName: "calendar") }.accessibilityLabel(Text("Calendars"))
             }
         }
+        #if os(iOS)
+        ToolbarItem(placement: .trailingBar) { SearchButton(place: .calendar) }
+        #endif
         ToolbarItem(placement: .trailingBar) {
             Button { newEvent = NewEvent(day: day, minute: nil) } label: { Image(systemName: "plus") }
                 .accessibilityLabel(Text("New Event"))

@@ -4904,16 +4904,6 @@
         }
       }
     },
-    "Search notes and tasks" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hledat v poznámkách a úkolech"
-          }
-        }
-      }
-    },
     "Send" : {
       "localizations" : {
         "cs" : {
@@ -7557,62 +7547,12 @@
         }
       }
     },
-    "Search tasks and lists" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hledat úkoly a seznamy"
-          }
-        }
-      }
-    },
-    "Search tasks, notes, lists…" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hledat úkoly, poznámky, seznamy…"
-          }
-        }
-      }
-    },
-    "The full text of notes needs a connection." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Celý text poznámek jde hledat jen online."
-          }
-        }
-      }
-    },
     "Nothing found" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nic nenalezeno"
-          }
-        }
-      }
-    },
-    "Searched in tasks and lists" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hledáno v úkolech a seznamech"
-          }
-        }
-      }
-    },
-    "Searched in tasks, notes and lists" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hledáno v úkolech, poznámkách a seznamech"
           }
         }
       }
@@ -7657,26 +7597,6 @@
         }
       }
     },
-    "Action" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akce"
-          }
-        }
-      }
-    },
-    "List · %lld open" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seznam · %lld otevřených"
-          }
-        }
-      }
-    },
     "%lld open tasks" : {
       "localizations" : {
         "cs" : {
@@ -7687,22 +7607,18 @@
         }
       }
     },
-    "Changed %@" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Změněno %@"
-          }
-        }
-      }
-    },
     "New Task “%@”" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nový úkol „%@“"
+            "value" : "Vytvořit úkol „%@“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create task “%@”"
           }
         }
       }
@@ -7717,22 +7633,18 @@
         }
       }
     },
-    "The text goes through smart entry, as in Quick Entry." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text projde chytrým zadáním jako v rychlém zadání."
-          }
-        }
-      }
-    },
     "New Note “%@”" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nová poznámka „%@“"
+            "value" : "Vytvořit poznámku „%@“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create note “%@”"
           }
         }
       }
@@ -7747,62 +7659,12 @@
         }
       }
     },
-    "The text becomes the title of the new note." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Napsaný text bude nadpis nové poznámky."
-          }
-        }
-      }
-    },
     "Go to Today" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přejít na Dnes"
-          }
-        }
-      }
-    },
-    "Recently Opened" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Naposledy otevřené"
-          }
-        }
-      }
-    },
-    "Top Hit" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nejlepší shoda"
-          }
-        }
-      }
-    },
-    "Lists and Folders" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seznamy a složky"
-          }
-        }
-      }
-    },
-    "Quick Actions" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rychlé akce"
           }
         }
       }
@@ -7827,42 +7689,12 @@
         }
       }
     },
-    "Open List" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otevřít seznam"
-          }
-        }
-      }
-    },
-    "Open Folder" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otevřít složku"
-          }
-        }
-      }
-    },
     "Create Task" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vytvořit úkol"
-          }
-        }
-      }
-    },
-    "Create Note" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vytvořit poznámku"
           }
         }
       }
@@ -11258,6 +11090,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "schvaluješ"
+          }
+        }
+      }
+    },
+    "Search tasks, notes and events…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat v úkolech, poznámkách a událostech…"
+          }
+        }
+      }
+    },
+    "In This List" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V tomto seznamu"
+          }
+        }
+      }
+    },
+    "Recent Searches" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedávná hledání"
+          }
+        }
+      }
+    },
+    "Remove from Recent Searches" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrat z nedávných"
+          }
+        }
+      }
+    },
+    "Remove %@ from recent searches" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrat %@ z nedávných hledání"
+          }
+        }
+      }
+    },
+    "New Event “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit událost „%@“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create event “%@”"
+          }
+        }
+      }
+    },
+    "in the calendar %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v kalendáři %@"
           }
         }
       }

@@ -57,12 +57,13 @@ final class AppModel {
     }
     /// An event to show in the calendar (a search hit, an alarm opened); the calendar screen opens it and clears this.
     var eventToOpen: EventTarget?
+    /// An event just created, not in the local records yet: opening it waits for them.
+    var awaitedEvent: String?
     /// A note or folder to show in the notes module (Search Everywhere); the notes screen opens it and clears this.
     var noteToOpen: String?
     /// Search Everywhere shown as a sheet (iPad, ⌘K).
-    var searchShown = false
+    var search: SearchRequest?
     /// What was opened last, newest first, for Search Everywhere with no query (MacHledaniPrazdne).
-    private(set) var recents: [Recent] = []
     /// Tasks or notes, switched by a click on "remio" (D-065). Remembered across launches.
     var module: AppModule = .tasks {
         didSet { defaults.set(module.rawValue, forKey: Keys.module) }
@@ -180,8 +181,6 @@ final class AppModel {
         try? database?.eraseAll()
         try? FileManager.default.removeItem(at: Self.filesDir)
         defaults.removeObject(forKey: Keys.me)
-        defaults.removeObject(forKey: Keys.recents)
-        recents = []
         api = nil
         expired = false
         phase = .signedOut
@@ -680,24 +679,6 @@ final class AppModel {
         static let server = "server"
         static let me = "me"
         static let module = "module"
-        static let recents = "recents"
-    }
-
-    // MARK: recently opened
-
-    /// Remembers a task, note or list as just opened; the eight newest are kept on this device.
-    func opened(_ r: Recent) {
-        if recents.isEmpty { recents = (defaults.stringArray(forKey: Keys.recents) ?? []).compactMap(Recent.init(key:)) }
-        guard recents.first != r else { return }
-        recents.removeAll { $0 == r }
-        recents.insert(r, at: 0)
-        recents = Array(recents.prefix(8))
-        defaults.set(recents.map(\.key), forKey: Keys.recents)
-    }
-
-    /// The remembered ones, read on first use.
-    func loadRecents() {
-        if recents.isEmpty { recents = (defaults.stringArray(forKey: Keys.recents) ?? []).compactMap(Recent.init(key:)) }
     }
 
     private func client(for url: URL) -> APIClient {
@@ -763,30 +744,6 @@ enum AppModule: String {
         case .tasks: "Tasks"
         case .notes: "Notes"
         case .calendar: "Calendar"
-        }
-    }
-}
-
-/// Something opened, for the recents of Search Everywhere.
-enum Recent: Hashable {
-    case task(String), note(String), list(String)
-
-    var key: String {
-        switch self {
-        case .task(let id): "t:" + id
-        case .note(let id): "n:" + id
-        case .list(let id): "l:" + id
-        }
-    }
-
-    init?(key: String) {
-        let id = String(key.dropFirst(2))
-        guard !id.isEmpty else { return nil }
-        switch key.prefix(2) {
-        case "t:": self = .task(id)
-        case "n:": self = .note(id)
-        case "l:": self = .list(id)
-        default: return nil
         }
     }
 }

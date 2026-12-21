@@ -93,7 +93,9 @@ public struct Prefs: Codable, Hashable, Sendable {
     public var allDayTime: String?
     public var notifyAssigned: Bool?
     public var locale: String?
-    enum CodingKeys: String, CodingKey { case allDayTime = "all_day_time", notifyAssigned = "notify_assigned", locale }
+    /// The calendar for a new event chosen in the web settings.
+    public var defaultCalendarId: String?
+    enum CodingKeys: String, CodingKey { case allDayTime = "all_day_time", notifyAssigned = "notify_assigned", locale, defaultCalendarId = "default_calendar_id" }
 }
 
 public struct Me: Codable, Hashable, Sendable {
