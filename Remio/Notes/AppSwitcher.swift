@@ -44,7 +44,7 @@ extension AppModule {
     var color: Color {
         switch self {
         case .tasks: Color(hex: "#0066cc")
-        case .notes: Color(hex: "#c46f00")
+        case .notes: Color(hex: "#0f8b8d")
         case .calendar: calendarColor
         }
     }
