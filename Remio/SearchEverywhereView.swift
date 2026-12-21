@@ -78,7 +78,7 @@ struct SearchEverywhereView: View {
     @FocusState private var focused: Bool
 
     private var scope: SearchScope { SearchScope(rawValue: scopeRaw) ?? .all }
-    private var notes: NotesStore? { AppModel.notesEnabled ? model.notes : nil }
+    private var notes: NotesStore? { model.notes }
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
@@ -362,12 +362,12 @@ struct SearchEverywhereView: View {
             return b
         }
         // events of the calendar, upcoming first (D-095)
-        let events: [Hit] = AppModel.notesEnabled ? searchEvents(model.cal, query: trimmed, today: CalDay.today(), limit: 6).map { h in
+        let events: [Hit] = searchEvents(model.cal, query: trimmed, today: CalDay.today(), limit: 6).map { h in
             Hit(id: "e:" + h.id, kind: .event, group: .events, title: h.title.isEmpty ? String(localized: "New Event") : h.title,
                 meta: [String(localized: "Event"), CalSearchResults.when(h), h.calendarName].joined(separator: " · "),
                 snippet: h.location, when: CalSearchResults.when(h), color: model.cal.calMap[h.calendarId]?.tint ?? .gray,
                 symbol: "calendar", target: h.id)
-        } : []
+        }
         return (bestRow.map { [$0] } ?? []) + tasks + noteHits + events + places + createRows()
     }
 

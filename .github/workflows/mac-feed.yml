@@ -58,5 +58,6 @@ jobs:
           Path(out).write_text(head + body + tail)
           print("feed:", {c: build(i) for c, i in items.items()})
           PY
-          xmllint --noout "$RUNNER_TEMP/appcast.xml"
+          # the ubuntu image has no xmllint; the feed must still parse as XML before it replaces the live one
+          python3 -c 'import sys, xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$RUNNER_TEMP/appcast.xml"
           gh release upload mac-appcast "$RUNNER_TEMP/appcast.xml" --clobber

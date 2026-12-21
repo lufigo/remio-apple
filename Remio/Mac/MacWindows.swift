@@ -75,15 +75,13 @@ struct MacCommands: Commands {
                 .keyboardShortcut("k")
                 .disabled(!model.phase.isSignedIn)
             Divider()
-            if AppModel.notesEnabled {
-                Button("Tasks") { model.module = .tasks }
-                    .keyboardShortcut("1", modifiers: [.command, .option])
-                Button("Notes") { model.module = .notes }
-                    .keyboardShortcut("2", modifiers: [.command, .option])
-                Button("Calendar") { model.module = .calendar }
-                    .keyboardShortcut("3", modifiers: [.command, .option])
-                Divider()
-            }
+            Button("Tasks") { model.module = .tasks }
+                .keyboardShortcut("1", modifiers: [.command, .option])
+            Button("Notes") { model.module = .notes }
+                .keyboardShortcut("2", modifiers: [.command, .option])
+            Button("Calendar") { model.module = .calendar }
+                .keyboardShortcut("3", modifiers: [.command, .option])
+            Divider()
         }
         CommandGroup(after: .sidebar) {
             if let notesInspector {

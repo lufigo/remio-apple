@@ -80,9 +80,9 @@ struct RootView: View {
             LoginView()
         case .signedIn(let me):
             Group {
-                if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
+                if model.module == .notes, let notes = model.notes {
                     NotesView(store: notes)
-                } else if AppModel.notesEnabled && model.module == .calendar {
+                } else if model.module == .calendar {
                     CalendarView()
                 } else {
                     #if os(iOS)

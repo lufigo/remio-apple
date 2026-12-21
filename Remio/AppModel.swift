@@ -68,16 +68,6 @@ final class AppModel {
         didSet { defaults.set(module.rawValue, forKey: Keys.module) }
     }
 
-    /// Notes stay hidden in release builds until they are checked on devices (APPLE.md, stage 2); Debug builds show
-    /// them, on the Mac as well (D-082).
-    static var notesEnabled: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
-
     private let tokens: TokenStore = KeychainTokenStore()
     private let defaults = UserDefaults.standard
     private var database: AppDatabase?
@@ -99,7 +89,7 @@ final class AppModel {
 
     init() {
         serverURL = defaults.url(forKey: Keys.server)
-        if Self.notesEnabled, let m = defaults.string(forKey: Keys.module).flatMap(AppModule.init(rawValue:)) { module = m }
+        if let m = defaults.string(forKey: Keys.module).flatMap(AppModule.init(rawValue:)) { module = m }
     }
 
     /// Runs once; the scene and a notification answered from the background (the app launched without a window) both wait for it.
@@ -358,7 +348,6 @@ final class AppModel {
     func answerEventReminder(eventId: String, rid: String?, key: String, at: Int) async {
         reminders.acknowledge(key: key, at: at)
         await start()
-        guard AppModel.notesEnabled else { return }
         module = .calendar
         eventToOpen = EventTarget(id: eventId, rid: rid)
     }

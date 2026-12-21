@@ -1,39 +1,34 @@
 import SwiftUI
 
 /// "✓ remio ⌄" at the top left: a click switches between Tasks, Notes and Calendar (D-065, artifact IphonePrepinac,
-/// IphoneSlozky, IpadPoznamky). Shown only while notes are enabled (Debug builds until the editor works);
-/// otherwise the screen keeps its plain "remio" title.
+/// IphoneSlozky, IpadPoznamky).
 struct AppSwitcher: ViewModifier {
     @Environment(AppModel.self) private var model
     /// The screen's own title when there is a switcher (Notes has a large "Notes", Tasks none).
     let title: LocalizedStringResource?
 
     func body(content: Content) -> some View {
-        if AppModel.notesEnabled {
-            #if os(macOS)
-            // the Mac: at the top of the sidebar under the window buttons, not in the toolbar (MacUkoly, MacPoznamky)
-            content
-                // rows of 13 points as in the design (MacUkoly, MacPoznamky), whatever size the system sidebar has
-                .environment(\.sidebarRowSize, .medium)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    MacAppSwitcher()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 8)
-                }
-            #else
-            let base = content.toolbar {
-                ToolbarItem(placement: .leadingBar) { switcher }
+        #if os(macOS)
+        // the Mac: at the top of the sidebar under the window buttons, not in the toolbar (MacUkoly, MacPoznamky)
+        content
+            // rows of 13 points as in the design (MacUkoly, MacPoznamky), whatever size the system sidebar has
+            .environment(\.sidebarRowSize, .medium)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                MacAppSwitcher()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 8)
             }
-            if let title {
-                base.navigationTitle(Text(title)).titleMode(.large)
-            } else {
-                // Tasks: no title beside the switcher (IphoneSeznamy); an empty inline title keeps the search field in place.
-                base.navigationTitle(Text(verbatim: "")).titleMode(.inline)
-            }
-            #endif
-        } else {
-            content.navigationTitle("remio")
+        #else
+        let base = content.toolbar {
+            ToolbarItem(placement: .leadingBar) { switcher }
         }
+        if let title {
+            base.navigationTitle(Text(title)).titleMode(.large)
+        } else {
+            // Tasks: no title beside the switcher (IphoneSeznamy); an empty inline title keeps the search field in place.
+            base.navigationTitle(Text(verbatim: "")).titleMode(.inline)
+        }
+        #endif
     }
 }
 
