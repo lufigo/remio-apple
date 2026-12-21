@@ -25,7 +25,7 @@ struct EventDetailView: View {
                                        description: Text("It was deleted or moved."))
             }
         }
-        .navigationTitle(occ?.displayTitle ?? "")
+        .navigationTitle(Text("Event"))
         .titleMode(.inline)
         .toolbar {
             if let o = occ, model.cal.canEditOcc(o) {
@@ -45,58 +45,26 @@ struct EventDetailView: View {
     private func content(_ o: Occ) -> some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(o.displayTitle).font(.title2.weight(.bold)).textSelection(.enabled)
-                    if let place = o.ev.location, !place.isEmpty, !o.ev.busy { Text(place).foregroundStyle(.secondary) }
-                    Text(CalFormat.when(o)).font(.subheadline)
-                    if let tz = o.startTz, tz != TimeZone.current.identifier, !o.allDay {
-                        Text("Time zone: \(tz)").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if let r = CalFormat.repeatLabel(o.master) {
-                        Label(r, systemImage: "repeat").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if o.ev.status == "tentative" { Label("Tentative", systemImage: "questionmark.circle").font(.footnote).foregroundStyle(.secondary) }
-                    if o.ev.status == "cancelled" { Label("Cancelled", systemImage: "xmark.circle").font(.footnote).foregroundStyle(.secondary) }
-                }
-                .padding(.vertical, 4)
+                EventHeader(o: o)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
             }
-            if !o.ev.busy { links(o) }
+            if EventLinkRows.any(o) { Section { EventLinkRows(o: o) } }
             if let inv = o.invite { InviteAnswerSection(occ: o, invite: inv, organizer: attendees?.organizer?.displayName) }
-            Section {
-                // an invited guest sees the calendar of theirs in Show In above
-                if o.invite == nil {
-                    LabeledContent {
-                        HStack(spacing: 6) { CalDot(color: o.cal.tint); Text(o.cal.name) }
-                    } label: { Text("Calendar") }
-                }
-                if !o.ev.busy && !model.cal.canEditOcc(o) && o.invite == nil {
-                    Label(model.cal.calMap[o.master.calendarId]?.readOnly == true ? LocalizedStringKey("Read-only calendar") : LocalizedStringKey("View only"), systemImage: "eye")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                let alarms = model.cal.alarmsOf(o.master.id)
-                if !o.ev.busy && !model.cal.canEditOcc(o) {
-                    // alarms are personal: who cannot edit the event still sets their own here
-                    OwnAlarmsRows(occ: o, alarms: alarms)
-                } else if !alarms.isEmpty {
-                    LabeledContent {
-                        VStack(alignment: .trailing) {
-                            ForEach(alarms) { a in Text(a.offsetMin.map { CalFormat.alarm($0, allDay: o.allDay) } ?? a.at ?? "") }
-                        }
-                    } label: { Text("Alerts") }
-                }
-                if let t = o.ev.travelMin, t > 0 {
-                    LabeledContent { Text(CalFormat.duration(t)) } label: { Text("Travel Time") }
-                }
-                if o.ev.transparency == "free" { LabeledContent { Text("Free") } label: { Text("Show As") } }
-                if o.ev.isPrivate { Label("Private", systemImage: "lock").foregroundStyle(.secondary) }
-            }
-            if !o.ev.notes.isEmpty, !o.ev.busy {
-                Section("Notes") { Text(o.ev.notes).textSelection(.enabled) }
-            }
-            if !o.ev.busy { EventTasksSection(occ: o) }
             if !o.ev.busy, attendees?.attendees.isEmpty == false || !model.cal.guests(of: o.master.id).isEmpty || canInvite(o) {
                 AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found) { finding = true }
             }
+            Section {
+                let own = !o.ev.busy && !model.cal.canEditOcc(o)
+                EventInfoRows(o: o, alerts: !own)
+                // alarms are personal: who cannot edit the event still sets their own here
+                if own { OwnAlarmsRows(occ: o, alarms: model.cal.alarmsOf(o.master.id)) }
+            }
+            if !o.ev.notes.isEmpty, !o.ev.busy {
+                Section { EventRow(icon: "text.alignleft", title: o.ev.notes).textSelection(.enabled) }
+            }
+            if !o.ev.busy { EventTasksSection(occ: o) }
             if !o.ev.busy, !model.cal.isMember(o) || !model.cal.canEditOcc(o), o.invite == nil, !model.cal.writable.isEmpty {
                 Section {
                     Menu {
@@ -114,7 +82,7 @@ struct EventDetailView: View {
                 Section {
                     Button(role: .destructive) {
                         if o.recurring { asking = true } else { delete(o, nil) }
-                    } label: { Text("Delete Event").frame(maxWidth: .infinity) }
+                    } label: { Label("Delete Event", systemImage: "trash").frame(maxWidth: .infinity, alignment: .leading) }
                 }
             }
         }
@@ -127,24 +95,6 @@ struct EventDetailView: View {
             Button("Delete All Future Events", role: .destructive) { delete(o, .following) }
             Button("Delete All Events", role: .destructive) { delete(o, .all) }
             Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    @ViewBuilder private func links(_ o: Occ) -> some View {
-        let join = safeWebURL(o.ev.conferenceUrl), web = safeWebURL(o.ev.url)
-        let place = o.ev.location.flatMap { $0.isEmpty ? nil : mapsURL($0) }
-        if join != nil || web != nil || place != nil {
-            Section {
-                if let join {
-                    Link(destination: join) { Label("Join Video Call", systemImage: "video") }
-                }
-                if let place {
-                    Link(destination: place) { Label("Directions in Maps", systemImage: "map") }
-                }
-                if let web {
-                    Link(destination: web) { Label(web.host() ?? web.absoluteString, systemImage: "link") }
-                }
-            }
         }
     }
 
@@ -299,7 +249,7 @@ private struct AttendeesSection: View {
                     Avatar(name: a.displayName, color: .green)
                     Group { if a.userId == model.userId { Text("\(a.displayName) (you)") } else { Text(verbatim: a.displayName) } }.lineLimit(1)
                     Spacer(minLength: 8)
-                    response(CalResponse.of(a.response)).font(.footnote)
+                    ResponseLabel(response: CalResponse.of(a.response)).font(.footnote)
                     if canInvite {
                         Button { model.uninvite(a.userId, from: occ) } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
@@ -334,7 +284,7 @@ private struct AttendeesSection: View {
                             .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    response(g.response).font(.footnote)
+                    ResponseLabel(response: g.response).font(.footnote)
                     if canInvite {
                         Button { model.removeGuest(g) } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
@@ -393,15 +343,5 @@ private struct AttendeesSection: View {
         case "already_invited": "This address is already invited."
         default: "The change could not be saved."
         }
-    }
-
-    @ViewBuilder private func response(_ r: CalResponse) -> some View {
-        switch r {
-        case .accepted: Label("Accepted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .tentative: Label("Maybe", systemImage: "questionmark.circle").foregroundStyle(.secondary)
-        case .declined: Label("Declined", systemImage: "xmark.circle").foregroundStyle(.secondary)
-        case .needsAction: Label("No answer", systemImage: "clock").foregroundStyle(.secondary)
-        }
-
     }
 }

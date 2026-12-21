@@ -96,7 +96,7 @@ func bookingError(_ e: APIError) -> String {
 /// The page under the calendars: bookings, or free time straight away.
 enum BookingsStart: String, Identifiable { case home, freeTime; var id: String { rawValue } }
 
-/// The scheduling rows of the calendars list: bookings (with the requests waiting) and free time.
+/// The scheduling rows of the iPhone's calendars list: bookings (with the requests waiting) and free time.
 struct SchedulingSection: View {
     @Environment(AppModel.self) private var model
     @State private var open: BookingsStart?
@@ -109,7 +109,7 @@ struct SchedulingSection: View {
                 .badge(model.bookingPending)
                 .task { await model.refreshBookingPending() }
                 .sheet(item: $open, onDismiss: { Task { await model.refreshBookingPending() } }) { s in
-                    BookingsSheet(start: s).macSheet(width: 520, height: 680)
+                    BookingsSheet(start: s)
                 }
             row("Free Time", "clock", .freeTime)
         }
@@ -120,6 +120,33 @@ struct SchedulingSection: View {
             Label(title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The pages of the calendar module on the iPad and the Mac, at the top of the sidebar (A2MacRezervace).
+enum CalPage: String { case calendar, bookings, freeTime }
+
+struct CalPageRows: View {
+    @Environment(AppModel.self) private var model
+    @Binding var page: CalPage
+
+    var body: some View {
+        Section {
+            row("Calendar", "calendar", .calendar)
+            row("Bookings", "calendar.badge.clock", .bookings)
+                .badge(model.bookingPending)
+                .task { await model.refreshBookingPending() }
+            row("Free Time", "clock", .freeTime)
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ p: CalPage) -> some View {
+        Button { page = p } label: {
+            Label(title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(RoundedRectangle(cornerRadius: 7).fill(page == p ? Color.primary.opacity(0.09) : .clear).padding(.horizontal, platformMac ? 8 : 4))
+        .accessibilityAddTraits(page == p ? .isSelected : [])
     }
 }
 
@@ -146,6 +173,7 @@ struct BookingsSheet: View {
 /// the meetings ahead and free time.
 struct BookingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Shows a booked meeting's event in the calendar.
     var openEvent: (String) -> Void = { _ in }
     @State private var info: BookingInfo?
@@ -158,78 +186,85 @@ struct BookingsView: View {
     @State private var editing: TypeEdit?
     @State private var hosting: BookingType?
     @State private var cancelling: Booking?
+    @State private var proposing: Booking?
+    @State private var declining: Booking?
 
     private var myId: String? { model.userId }
     /// Mine, and the ones I host after agreeing.
     private var shownTypes: [BookingType] { types.filter { $0.mine || $0.hosts.contains { $0.userId == myId && $0.status == "accepted" } } }
     private var invites: [BookingType] { types.filter { !$0.mine && $0.hosts.contains { $0.userId == myId && $0.status == "pending" } } }
 
+    private var wide: Bool { sizeClass != .compact }
+
     var body: some View {
-        List {
-            if let error { Section { Text(error).foregroundStyle(.red) } }
-            if info?.available == false {
-                Section { Text("Booking pages are turned off on this server.").foregroundStyle(.secondary) }
-            }
-            if !pending.isEmpty {
-                Section("Waiting for Approval") {
-                    ForEach(pending) { b in NavigationLink(value: b) { BookingRow(booking: b, waiting: true) } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if let error { Text(error).foregroundStyle(.red) }
+                if info?.available == false {
+                    Text("Booking pages are turned off on this server.").foregroundStyle(.secondary)
                 }
-            }
-            if !invites.isEmpty {
-                Section("Invitations to Host") {
-                    ForEach(invites) { t in hostInvite(t) }
+                ForEach(pending) { requestCard($0) }
+                if !invites.isEmpty {
+                    heading("Invitations to Host")
+                    ForEach(invites) { t in hostInvite(t).pageCard() }
                 }
-            }
-            if info?.available != false {
-                Section {
-                    ForEach(shownTypes) { t in typeRow(t) }
+                if info?.available != false {
+                    heading("Meeting Types")
                     if loaded && shownTypes.isEmpty {
                         Text("Create a meeting type and send its link. Guests pick a time when you are free.").foregroundStyle(.secondary)
                     }
-                    Button { editing = TypeEdit(type: nil) } label: {
-                        Label("New Meeting Type", systemImage: "plus").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
-                    }
-                    .disabled(types.filter(\.mine).count >= (info?.typesMax ?? 50))
-                } header: {
-                    Text("Meeting Types")
-                }
-            }
-            if !upcoming.isEmpty {
-                Section("Upcoming") {
-                    ForEach(upcoming) { b in
-                        NavigationLink(value: b) { BookingRow(booking: b, waiting: false) }
-                            .swipeActions { if b.status == "confirmed" { Button("Cancel Meeting", role: .destructive) { cancelling = b } } }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
+                        ForEach(shownTypes) { t in typeCard(t) }
                     }
                 }
-            }
-            Section {
+                if !upcoming.isEmpty {
+                    heading("Upcoming")
+                    bookingList(upcoming)
+                }
                 if let past {
+                    heading("Past")
                     if past.isEmpty { Text("No meetings in the last 90 days.").foregroundStyle(.secondary) }
-                    ForEach(past) { b in NavigationLink(value: b) { BookingRow(booking: b, waiting: false) } }
+                    else { bookingList(past) }
                 } else if loaded {
-                    Button("Show Past Meetings") { Task { await loadPast() } }
+                    Button("Show Past Meetings") { Task { await loadPast() } }.buttonStyle(.borderless).padding(.top, 8)
                 }
-            } header: {
-                if past != nil { Text("Past") }
+                if !wide {
+                    NavigationLink { FreeTimeView() } label: {
+                        Label("Free Time", systemImage: "clock").frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading)
+                    }
+                    .pageCard()
+                    .padding(.top, 8)
+                }
             }
-            Section("Free Time") {
-                NavigationLink {
-                    FreeTimeView()
-                } label: {
-                    Label("Free Time", systemImage: "clock")
-                }
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+        }
+        .background(Color.groupedBackground)
+        .navigationTitle("Bookings")
+        .titleMode(wide ? .inline : .large)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { editing = TypeEdit(type: nil) } label: { Label("New Meeting Type", systemImage: "plus") }
+                    .labelStyle(.titleAndIcon)
+                    .disabled(info?.available == false || types.filter(\.mine).count >= (info?.typesMax ?? 50))
             }
         }
-        .groupedList()
-        .navigationTitle("Bookings")
-        .titleMode(.inline)
         .navigationDestination(for: Booking.self) { b in
             BookingRequestView(booking: b, type: types.first { $0.id == b.typeId }, openEvent: openEvent) { Task { await load() } }
         }
         .task { await load() }
         .refreshable { await load() }
-        .sheet(item: $editing, onDismiss: { Task { await load() } }) { e in
-            BookingTypeEditView(type: e.type, hostsMax: info?.hostsMax ?? 10).macSheet(width: 520, height: 720)
+        // a meeting type beside the page where there is room (A2MacRezervaceTyp), else in a sheet
+        .inspector(isPresented: Binding(get: { wide && editing != nil }, set: { if !$0 { editing = nil } })) {
+            if let e = editing {
+                BookingTypeEditView(type: e.type, hostsMax: info?.hostsMax ?? 10) { editing = nil; Task { await load() } }
+                    .id(e.id)
+                    .inspectorColumnWidth(min: 320, ideal: 360, max: 440)
+            }
+        }
+        .sheet(item: Binding(get: { wide ? nil : editing }, set: { editing = $0 }), onDismiss: { Task { await load() } }) { e in
+            BookingTypeEditView(type: e.type, hostsMax: info?.hostsMax ?? 10)
         }
         .confirmationDialog(Text("Which calendar should the meetings go to?"), isPresented: Binding(get: { hosting != nil }, set: { if !$0 { hosting = nil } }),
                             titleVisibility: .visible, presenting: hosting) { t in
@@ -242,40 +277,111 @@ struct BookingsView: View {
         } message: { _ in
             Text("The guest gets an email and the event is removed from your calendar.")
         }
+        .confirmationDialog(Text("Ask \(proposing?.guestName ?? "") to pick another time?"), isPresented: Binding(get: { proposing != nil }, set: { if !$0 { proposing = nil } }),
+                            titleVisibility: .visible, presenting: proposing) { b in
+            Button("Send") { decide(b, .propose) }
+            Button("Back", role: .cancel) {}
+        } message: { _ in
+            Text("The guest gets an email with a link to pick another time. The request stays held until then.")
+        }
+        .confirmationDialog(Text("Decline the request from \(declining?.guestName ?? "")?"), isPresented: Binding(get: { declining != nil }, set: { if !$0 { declining = nil } }),
+                            titleVisibility: .visible, presenting: declining) { b in
+            Button("Decline", role: .destructive) { decide(b, .decline) }
+            Button("Back", role: .cancel) {}
+        } message: { _ in
+            Text("The guest gets an email and the time is free again.")
+        }
+    }
+
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8).accessibilityAddTraits(.isHeader)
+    }
+
+    /// A request waiting, answered right here (A2MacRezervace).
+    private func requestCard(_ b: Booking) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NavigationLink(value: b) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Avatar(name: b.guestName, color: .orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(b.guestName) is waiting for your answer").font(.headline)
+                        Text(verbatim: "\(b.typeTitle) · \(bookingWhen(b)) · \(b.guestEmail)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            if let answer = b.answers.first(where: { !$0.answer.isEmpty }) {
+                Text(verbatim: "“\(answer.answer)”").lineLimit(3)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { requestButtons(b) }
+                VStack(spacing: 8) { requestButtons(b) }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.1), in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orange.opacity(0.5), lineWidth: 1) }
+    }
+
+    @ViewBuilder private func requestButtons(_ b: Booking) -> some View {
+        Button("Approve") { decide(b, .approve) }.buttonStyle(.borderedProminent)
+        Button("Suggest Another Time") { proposing = b }.buttonStyle(.bordered)
+        Button("Decline", role: .destructive) { declining = b }.buttonStyle(.bordered)
+    }
+
+    private func bookingList(_ list: [Booking]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, b in
+                if i > 0 { Divider() }
+                NavigationLink(value: b) { BookingRow(booking: b, waiting: false).padding(.vertical, 4).contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        if b.status == "confirmed", b.endAt > Date() { Button("Cancel Meeting", role: .destructive) { cancelling = b } }
+                    }
+            }
+        }
+        .pageCard()
     }
 
     // MARK: rows
 
-    @ViewBuilder private func typeRow(_ t: BookingType) -> some View {
+    @ViewBuilder private func typeCard(_ t: BookingType) -> some View {
         let link = model.bookingLink(t.url)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: t.title).font(.headline).lineLimit(2)
                 Spacer(minLength: 8)
-                HostAvatars(type: t)
+                Text(t.enabled ? "On" : "Off").font(.caption.weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background((t.enabled ? Color.green : Color.secondary).opacity(0.15), in: .capsule)
+                    .foregroundStyle(t.enabled ? Color.green : .secondary)
             }
             Text(typeMeta(t)).font(.subheadline).foregroundStyle(.secondary)
+            HostAvatars(type: t)
             if !t.mine { Text("You host for \(t.ownerName)").font(.footnote).foregroundStyle(.secondary) }
             let waiting = t.hosts.filter { $0.status == "pending" }.count
             if t.mine && waiting > 0 { Text("Hosts not agreed yet: \(waiting)").font(.footnote).foregroundStyle(.orange) }
-            if !t.enabled { Text("The page is off").font(.footnote).foregroundStyle(.secondary) }
-            else if !t.usable { Text("Guests cannot book yet: check the calendar, hours and hosts.").font(.footnote).foregroundStyle(.orange) }
-            if let link, t.enabled {
-                HStack(spacing: 12) {
-                    CopyLinkButton(url: link)
-                    ShareLink(item: link) { Label("Share", systemImage: "square.and.arrow.up") }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+            if t.enabled && !t.usable { Text("Guests cannot book yet: check the calendar, hours and hosts.").font(.footnote).foregroundStyle(.orange) }
+            if let link {
+                Text(verbatim: link.absoluteString.replacingOccurrences(of: "https://", with: ""))
+                    .font(.footnote.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
+            HStack(spacing: 8) {
+                if let link, t.enabled { CopyLinkButton(url: link) }
+                if t.mine { Button("Edit", systemImage: "pencil") { editing = TypeEdit(type: t) } }
+                else { Button("Stop Hosting", role: .destructive) { answer(t, accept: false, calendar: nil) } }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
-        .padding(.vertical, 4)
-        .contentShape(.rect)
-        .onTapGesture { if t.mine { editing = TypeEdit(type: t) } }
-        .accessibilityAction(named: Text("Edit")) { if t.mine { editing = TypeEdit(type: t) } }
+        .pageCard()
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: editing?.type?.id == t.id ? 2 : 0) }
         .contextMenu {
+            if let link, t.enabled { ShareLink(item: link) { Label("Share", systemImage: "square.and.arrow.up") } }
             if t.mine { Button("Edit…", systemImage: "pencil") { editing = TypeEdit(type: t) } }
-            else { Button("Stop Hosting", systemImage: "person.badge.minus", role: .destructive) { answer(t, accept: false, calendar: nil) } }
         }
     }
 
@@ -338,6 +444,14 @@ struct BookingsView: View {
             do throws(APIError) { try await model.decideBooking(b.id, a); await load() }
             catch { self.error = bookingError(error) }
         }
+    }
+}
+
+extension View {
+    /// A card of a page (bookings, free time).
+    func pageCard() -> some View {
+        padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
     }
 }
 

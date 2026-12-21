@@ -13,7 +13,7 @@ struct OccRef: Hashable, Identifiable {
 }
 
 enum CalTab: String, CaseIterable, Identifiable {
-    case agenda, day, week, month
+    case agenda, day, week, month, year
     var id: String { rawValue }
     var title: LocalizedStringResource {
         switch self {
@@ -21,6 +21,7 @@ enum CalTab: String, CaseIterable, Identifiable {
         case .day: "Day"
         case .week: "Week"
         case .month: "Month"
+        case .year: "Year"
         }
     }
 }
@@ -45,6 +46,7 @@ enum CalDay {
         let first = weekStart(monthStart(d), first: firstWeekday)
         return (0..<42).map { addDays(first, $0) }
     }
+    static func isWeekend(_ d: String) -> Bool { Calendar.current.isDateInWeekend(date(d)) }
     static func week(_ d: String) -> [String] { let s = weekStart(d, first: firstWeekday); return (0..<7).map { addDays(s, $0) } }
 }
 
@@ -55,6 +57,16 @@ enum CalFormat {
     static func month(_ d: String) -> String { CalDay.date(d).formatted(.dateTime.month(.wide).year()) }
     static func weekday(_ d: String) -> String { CalDay.date(d).formatted(.dateTime.weekday(.abbreviated)) }
     static func dayNumber(_ d: String) -> String { String(Int(d.suffix(2)) ?? 0) }
+    static func year(_ d: String) -> String { CalDay.date(d).formatted(.dateTime.year()) }
+    /// "December" on its own, as a heading of the year view.
+    static func monthName(_ d: String) -> String { CalDay.date(d).formatted(.dateTime.month(.wide)).capitalized(with: .current) }
+    /// "Today · Monday 21 December", "Tomorrow · …", else the day alone.
+    static func relativeDay(_ d: String) -> String {
+        let today = CalDay.today()
+        if d == today { return String(localized: "Today · \(dayHeader(d))") }
+        if d == addDays(today, 1) { return String(localized: "Tomorrow · \(dayHeader(d))") }
+        return dayHeader(d)
+    }
     static func time(_ t: Date) -> String { t.formatted(date: .omitted, time: .shortened) }
 
     /// "Mon 21 Dec, 9:00 – 9:30", or the days of an all-day event.

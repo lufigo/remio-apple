@@ -14,6 +14,7 @@ struct EventEditView: View {
     struct Form: Equatable {
         var title = ""
         var location = ""
+        var video = ""
         var allDay = false
         var start = Date()
         var end = Date()
@@ -29,6 +30,8 @@ struct EventEditView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
+    /// Set in the Mac's inspector: Cancel and Done stand in a bar of the panel and close it (A2MacUprava).
+    var onClose: (() -> Void)?
     @State private var form = Form()
     @State private var original = Form()
     @State private var loaded = false
@@ -47,8 +50,9 @@ struct EventEditView: View {
         NavigationStack {
             SwiftUI.Form {
                 Section {
-                    TextField("Title", text: $form.title).focused($titleFocused)
-                    TextField("Location or Video Call", text: $form.location)
+                    TextField("Title", text: $form.title).focused($titleFocused).font(.title3.weight(.semibold))
+                    TextField("Location", text: $form.location)
+                    TextField("Video Call", text: $form.video).keyboard(.url).capitalization(.never).autocorrectionDisabled()
                 }
                 Section {
                     Toggle("All-day", isOn: $form.allDay)
@@ -57,8 +61,6 @@ struct EventEditView: View {
                     if let tz = occ?.startTz, tz != TimeZone.current.identifier, !form.allDay {
                         Text("Times are shown in your time zone; the event keeps \(tz).").font(.footnote).foregroundStyle(.secondary)
                     }
-                }
-                Section {
                     Picker("Repeat", selection: $form.preset) {
                         ForEach(EventRepeat.allCases.filter { $0 != .custom || original.preset == .custom }, id: \.self) { p in
                             if p == .custom, let o = occ, let label = CalFormat.repeatLabel(o.master) { Text(label).tag(p) } else { Text(CalFormat.preset(p)).tag(p) }
@@ -109,20 +111,30 @@ struct EventEditView: View {
                     TextField("Notes", text: $form.notes, axis: .vertical).lineLimit(3...10)
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle(isNew ? Text("New Event") : Text("Edit Event"))
             .titleMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if dirty { confirmDiscard = true } else { dismiss() } }
+                if onClose == nil {
+                    ToolbarItem(placement: .cancellationAction) { cancelButton }
+                    ToolbarItem(placement: .confirmationAction) { saveButton }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? "Add" : "Done") { save() }
-                        .disabled(form.title.trimmingCharacters(in: .whitespaces).isEmpty || form.calendarId.isEmpty)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if onClose != nil {
+                    HStack {
+                        Text("Edit Event").font(.headline)
+                        Spacer()
+                        cancelButton
+                        saveButton.buttonStyle(.borderedProminent)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.bar)
                 }
             }
             .interactiveDismissDisabled(dirty)
             .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Discard Changes", role: .destructive) { close() }
                 Button("Keep Editing", role: .cancel) {}
             }
             .confirmationDialog("This is a repeating event.", isPresented: $askScope, titleVisibility: .visible) {
@@ -144,6 +156,17 @@ struct EventEditView: View {
             .onAppear(perform: load)
         }
     }
+
+    private var cancelButton: some View {
+        Button("Cancel") { if dirty { confirmDiscard = true } else { close() } }.keyboardShortcut(.cancelAction)
+    }
+
+    private var saveButton: some View {
+        Button(isNew ? "Add" : "Done") { save() }
+            .disabled(form.title.trimmingCharacters(in: .whitespaces).isEmpty || form.calendarId.isEmpty)
+    }
+
+    private func close() { if let onClose { onClose() } else { dismiss() } }
 
     /// The end moves with the start, keeping the length.
     private var startBinding: Binding<Date> {
@@ -201,6 +224,7 @@ struct EventEditView: View {
         case .edit(let o):
             f.title = o.ev.title
             f.location = o.ev.location ?? ""
+            f.video = o.ev.conferenceUrl ?? ""
             f.allDay = o.allDay
             if o.allDay {
                 f.start = CalDay.date(o.start)
@@ -269,12 +293,13 @@ struct EventEditView: View {
         let (s, e) = walls()
         var f = newEventFields(title: form.title.trimmingCharacters(in: .whitespacesAndNewlines), start: s, end: e, allDay: form.allDay)
         f["location"] = text(form.location)
+        f["conference_url"] = text(form.video)
         f["url"] = text(form.url)
         f["notes"] = .string(form.notes)
         if let r = rule(start: s) { f["rrule"] = .string(r) }
         if form.travel > 0, !form.allDay { f["travel_min"] = .number(Double(form.travel)) }
         model.createEvent(calendarId: form.calendarId, fields: f, alarms: form.alarms.sorted(by: >))
-        dismiss()
+        close()
     }
 
     /// Only what changed, so a series override keeps inheriting the rest (D-101).
@@ -283,6 +308,7 @@ struct EventEditView: View {
         let t = form.title.trimmingCharacters(in: .whitespacesAndNewlines)
         if t != original.title { p["title"] = .string(t) }
         if form.location != original.location { p["location"] = text(form.location) }
+        if form.video != original.video { p["conference_url"] = text(form.video) }
         if form.url != original.url { p["url"] = text(form.url) }
         if form.notes != original.notes { p["notes"] = .string(form.notes) }
         if form.travel != original.travel { p["travel_min"] = form.travel > 0 ? .number(Double(form.travel)) : .null }
@@ -315,7 +341,7 @@ struct EventEditView: View {
             if let moveTo { model.moveEvent(o, to: moveTo, pending: edits) }
         }
         if p.isEmpty { finish([], scope) } else { model.editOcc(o, p, scope: scope, then: finish) }
-        dismiss()
+        close()
     }
 }
 

@@ -9,8 +9,10 @@ import SwiftUI
 struct CalHandlers {
     /// An event clicked or tapped: its detail (iPhone, iPad), its popover (Mac).
     var pick: (Occ) -> Void
-    /// The full detail (Mac: a double click or Show Details in the popover).
+    /// The full detail (a double click or Show Details in the popover).
     var details: (Occ) -> Void
+    /// The editor: the inspector on the Mac, a sheet on the iPad.
+    var edit: (Occ) -> Void
     var openTask: (TaskItem) -> Void
     /// A short message: a move refused, a calendar that is view only.
     var notice: (String) -> Void
@@ -55,11 +57,11 @@ extension AppModel {
 
 // MARK: agenda
 
-/// The days ahead that have something on them, from `day` on, tasks among them (D-094).
+/// The days ahead that have something on them, from `day` on, tasks among them (D-094): a card for each day
+/// (A2IphoneAgenda, A2MacAgenda).
 struct CalAgendaView: View {
     @Environment(AppModel.self) private var model
     let day: String
-    @Binding var selection: OccRef?
     let handlers: CalHandlers
 
     private var days: [String] { (0..<90).map { addDays(day, $0) } }
@@ -69,60 +71,88 @@ struct CalAgendaView: View {
         let map = byDay(occurrences(model.cal, days: ds), days: ds)
         let tasks = Dictionary(grouping: model.taskLayer(from: ds[0], to: addDays(ds[0], ds.count)), by: \.date)
         let shown = ds.filter { map[$0]?.isEmpty == false || tasks[$0]?.isEmpty == false }
-        List(selection: $selection) {
-            if shown.isEmpty {
-                ContentUnavailableView("No Events", systemImage: "calendar", description: Text("Nothing in the next 90 days."))
-                    .listRowSeparator(.hidden)
-            }
-            ForEach(shown, id: \.self) { d in
-                Section {
-                    ForEach(map[d] ?? []) { o in
-                        AgendaRow(o: o, day: d).tag(OccRef(o))
+        if shown.isEmpty {
+            ContentUnavailableView("No Events", systemImage: "calendar", description: Text("Nothing in the next 90 days."))
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(shown, id: \.self) { d in
+                        Text(CalFormat.relativeDay(d))
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 12).padding(.top, 10)
+                            .accessibilityAddTraits(.isHeader)
+                        card(d, events: map[d] ?? [], tasks: tasks[d] ?? [])
                     }
-                    ForEach(tasks[d] ?? []) { t in
-                        TaskAgendaRow(t: t, open: { handlers.openTask(t.task) })
-                    }
-                } header: {
-                    Text(d == CalDay.today() ? String(localized: "Today – \(CalFormat.dayHeader(d))") : CalFormat.dayHeader(d))
                 }
+                .frame(maxWidth: 660)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16).padding(.bottom, 16)
+            }
+            .background(Color.groupedBackground)
+        }
+    }
+
+    private func card(_ d: String, events: [Occ], tasks: [TaskOcc]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(events.enumerated()), id: \.element.key) { i, o in
+                if i > 0 { Divider().padding(.leading, 12) }
+                AgendaRow(o: o, day: d, selected: handlers.selected == OccRef(o), pick: { handlers.pick(o) })
+                    .popoverIf(handlers.popover, ref: OccRef(o)) { EventPopover(ref: OccRef(o), handlers: handlers) }
+            }
+            ForEach(Array(tasks.enumerated()), id: \.element.id) { i, t in
+                if i > 0 || !events.isEmpty { Divider().padding(.leading, 12) }
+                TaskAgendaRow(t: t, open: { handlers.openTask(t.task) })
             }
         }
-        .listStyle(.plain)
+        .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
     }
 }
 
 private struct AgendaRow: View {
     let o: Occ
     let day: String
+    let selected: Bool
+    let pick: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .trailing, spacing: 2) {
-                if o.allDay || daysOf(o).0 != day {
-                    Text("all-day").font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    Text(CalFormat.time(o.startAt)).font(.footnote.monospacedDigit())
-                    Text(CalFormat.time(o.endAt)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                }
-            }
-            .frame(minWidth: 64, alignment: .trailing)
-            RoundedRectangle(cornerRadius: 2).fill(o.tint).frame(width: 4).frame(maxHeight: .infinity).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(o.displayTitle).font(.body).lineLimit(2)
-                    .strikethrough(o.ev.status == "cancelled")
-                HStack(spacing: 6) {
-                    if let place = o.ev.location, !place.isEmpty, !o.ev.busy {
-                        Label(place, systemImage: "mappin.and.ellipse").labelStyle(.titleAndIcon)
+        HStack(spacing: 10) {
+            Button(action: pick) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        if o.allDay || daysOf(o).0 != day {
+                            Text("all-day").font(.footnote).foregroundStyle(.secondary)
+                        } else {
+                            Text(CalFormat.time(o.startAt)).font(.subheadline.weight(.semibold).monospacedDigit())
+                            Text(CalFormat.time(o.endAt)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                        }
                     }
-                    if o.recurring { Image(systemName: "repeat").accessibilityLabel(Text("Repeats")) }
-                    Text(o.cal.name)
+                    .frame(minWidth: 52, alignment: .trailing)
+                    RoundedRectangle(cornerRadius: 2).fill(o.tint).frame(width: 3).frame(maxHeight: .infinity).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(o.displayTitle).lineLimit(2).strikethrough(o.ev.status == "cancelled")
+                        HStack(spacing: 6) {
+                            if o.recurring { Image(systemName: "repeat").accessibilityLabel(Text("Repeats")) }
+                            if let place = o.ev.location, !place.isEmpty, !o.ev.busy { Text(place) } else { Text(o.cal.name) }
+                        }
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("\(o.displayTitle), \(CalFormat.when(o)), \(o.cal.name)"))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            if !o.ev.busy, let join = safeWebURL(o.ev.conferenceUrl) {
+                Link(destination: join) { Label("Join", systemImage: "video") }
+                    .buttonStyle(.bordered).controlSize(.small)
             }
         }
-        .padding(.vertical, 4)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(minHeight: touchTarget)
+        .background(selected ? o.tint.opacity(0.14) : .clear)
     }
 }
 
@@ -133,13 +163,13 @@ private struct TaskAgendaRow: View {
     let open: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(spacing: 10) {
             Text(t.time.map { _ in CalFormat.time(t.startAt) } ?? String(localized: "all-day"))
-                .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                .frame(minWidth: 64, alignment: .trailing)
+                .font(.subheadline.monospacedDigit()).foregroundStyle(t.time == nil ? .secondary : .primary)
+                .frame(minWidth: 52, alignment: .trailing)
             CheckCircle(done: t.task.isDone, font: .body) { model.toggleDone(t.task) }.tint(t.tint)
             Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(t.task.title).strikethrough(t.task.isDone).foregroundStyle(t.task.isDone ? .secondary : .primary).lineLimit(2)
                     Label(t.listName, systemImage: "checklist").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -149,7 +179,8 @@ private struct TaskAgendaRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Task \(t.task.title), \(t.listName)"))
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .frame(minHeight: touchTarget)
     }
 }
 
@@ -187,9 +218,12 @@ struct TimeGridView: View {
     let handlers: CalHandlers
     var onNew: (String, Int) -> Void
     var onDay: ((String) -> Void)?
+    /// iPhone: a narrow gutter, hours as plain numbers, titles only in the week's columns.
+    var compact = false
 
     @ScaledMetric(relativeTo: .caption) private var hour: CGFloat = 52
-    private let gutter: CGFloat = 52
+    private var gutter: CGFloat { compact && days.count > 1 ? 30 : 52 }
+    private var narrow: Bool { compact && days.count > 1 }
     @State private var drag: GridDrag?
     /// The new event while it is being drawn.
     @State private var sweep: CalDraft?
@@ -232,12 +266,14 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { d in
                 let today = d == CalDay.today()
                 Button { onDay?(d) } label: {
-                    VStack(spacing: 2) {
-                        Text(CalFormat.weekday(d)).font(.caption).foregroundStyle(.secondary)
-                        Text(CalFormat.dayNumber(d)).font(.title3.weight(today ? .bold : .regular))
-                            .foregroundStyle(today ? Color.white : Color.primary)
-                            .frame(minWidth: 32, minHeight: 32)
-                            .background(today ? calendarColor : .clear, in: .circle)
+                    let name = Text(CalFormat.weekday(d)).font(.caption).foregroundStyle(.secondary)
+                    let number = Text(CalFormat.dayNumber(d)).font(.title3.weight(today ? .bold : .semibold))
+                        .foregroundStyle(today ? Color.white : Color.primary)
+                        .frame(minWidth: 28, minHeight: 28)
+                        .background(today ? calendarColor : .clear, in: .circle)
+                    // above each other in a narrow column, else "Mon 21" in a line
+                    Group {
+                        if compact { VStack(spacing: 2) { name; number } } else { HStack(spacing: 4) { name; number } }
                     }
                     .frame(maxWidth: .infinity, minHeight: touchTarget)
                     .contentShape(.rect)
@@ -253,7 +289,9 @@ struct TimeGridView: View {
     @ViewBuilder private func allDayStrip(_ map: [String: [Occ]], tasks: [String: [TaskOcc]]) -> some View {
         let drawn = sweep ?? handlers.draft.wrappedValue
             HStack(alignment: .top, spacing: 0) {
-                Text("all-day").font(.caption2).foregroundStyle(.secondary).frame(width: gutter - 6, alignment: .trailing).padding(.trailing, 6)
+                Text("all-day").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    .lineLimit(2).minimumScaleFactor(0.6) // two lines in the narrow gutter of the iPhone week
+                    .frame(width: gutter - 6, alignment: .trailing).padding(.trailing, 6)
                 ForEach(days, id: \.self) { d in
                     VStack(spacing: 2) {
                         ForEach((map[d] ?? []).filter(\.allDay)) { o in
@@ -309,7 +347,7 @@ struct TimeGridView: View {
                 // hour lines and labels
                 ForEach(0..<24, id: \.self) { h in
                     HStack(alignment: .top, spacing: 6) {
-                        Text(CalFormat.time(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) ?? Date()))
+                        Text(narrow ? String(h) : CalFormat.time(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) ?? Date()))
                             .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                             .frame(width: gutter - 6, alignment: .trailing)
                             .opacity(h == 0 ? 0 : 1)
@@ -407,7 +445,7 @@ struct TimeGridView: View {
         switch e {
         case .event(let o):
             let ref = OccRef(o)
-            EventBlock(o: o, selected: handlers.selected == ref || handlers.popover.wrappedValue == ref, compact: height < 36)
+            EventBlock(o: o, selected: handlers.selected == ref || handlers.popover.wrappedValue == ref, compact: height < 36, narrow: narrow)
                 .scaleEffect(lift ? 1.02 : 1)
                 .shadow(color: .black.opacity(lift ? 0.25 : 0), radius: lift ? 8 : 0, y: lift ? 4 : 0)
                 .gesture(moveGesture(key: o.key, allowed: canDrag(o, cal: model.cal), colW: colW, day: day) { days, minutes in
@@ -526,18 +564,19 @@ struct EventBlock: View {
     let o: Occ
     let selected: Bool
     let compact: Bool
+    var narrow = false
 
     var body: some View {
         HStack(spacing: 0) {
-            Rectangle().fill(o.tint).frame(width: 3)
+            Rectangle().fill(o.tint).frame(width: narrow ? 2 : 3)
             VStack(alignment: .leading, spacing: 1) {
-                Text(o.displayTitle).font(.caption.weight(.semibold)).lineLimit(compact ? 1 : 3)
-                if !compact {
+                Text(o.displayTitle).font(narrow ? .caption2.weight(.semibold) : .caption.weight(.semibold)).lineLimit(compact ? 1 : 3)
+                if !compact && !narrow {
                     Text(CalFormat.time(o.startAt)).font(.caption2).foregroundStyle(.secondary)
                     if let place = o.ev.location, !place.isEmpty, !o.ev.busy { Text(place).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                 }
             }
-            .padding(.horizontal, 4).padding(.vertical, 2)
+            .padding(.horizontal, narrow ? 2 : 4).padding(.vertical, 2)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -604,14 +643,21 @@ struct TaskChip: View {
 struct EventChip: View {
     let o: Occ
     var selected = false
+    /// A month cell with room: the time of a timed event at the right.
+    var time = false
+    /// iPhone's month: a bar in place of the dot, the title as far as it goes.
+    var narrow = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            CalDot(color: o.tint, size: 7)
-            Text(o.displayTitle).font(.caption2).lineLimit(1)
+        HStack(spacing: narrow ? 2 : 4) {
+            if !o.allDay {
+                if narrow { Rectangle().fill(o.tint).frame(width: 2, height: 11).accessibilityHidden(true) } else { CalDot(color: o.tint, size: 7) }
+            }
+            Text(o.displayTitle).font(narrow ? .system(size: 10) : .caption2).fontWeight(o.allDay ? .semibold : .regular).lineLimit(1)
             Spacer(minLength: 0)
+            if time && !o.allDay { Text(CalFormat.time(o.startAt)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).fixedSize() }
         }
-        .padding(.horizontal, 4).padding(.vertical, 2)
+        .padding(.horizontal, narrow ? 1 : 4).padding(.vertical, narrow ? 1 : 2)
         .background(o.allDay ? o.tint.opacity(selected ? 0.45 : 0.18) : (selected ? o.tint.opacity(0.25) : .clear), in: .rect(cornerRadius: 4))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
@@ -629,14 +675,11 @@ private struct DraggableIf: ViewModifier {
 }
 
 extension View {
-    /// The Mac's event popover (MacKalPopover), anchored to the block; iPhone and iPad open the detail instead.
-    @ViewBuilder func popoverIf<P: View>(_ popover: Binding<OccRef?>, ref: OccRef, @ViewBuilder content: @escaping () -> P) -> some View {
-        #if os(macOS)
+    /// The event popover of the Mac and the iPad (A2MacUdalost, A2IpadUdalost), anchored to the block; on the iPhone
+    /// the detail is pushed instead and this never opens.
+    func popoverIf<P: View>(_ popover: Binding<OccRef?>, ref: OccRef, @ViewBuilder content: @escaping () -> P) -> some View {
         self.popover(isPresented: Binding(get: { popover.wrappedValue == ref }, set: { if !$0, popover.wrappedValue == ref { popover.wrappedValue = nil } }),
                      arrowEdge: .trailing, content: content)
-        #else
-        self
-        #endif
     }
 }
 
@@ -647,7 +690,7 @@ struct MonthGridView: View {
     let month: String
     let handlers: CalHandlers
     var onDay: (String) -> Void
-    /// iPhone: dots only, the day opens below; iPad and Mac: titles in the cells.
+    /// iPhone: short titles, a tap on a day opens it; iPad and Mac: titles and times, each event to pick.
     var compact: Bool
     /// The new event while it is being drawn over days.
     @State private var sweep: CalDraft?
@@ -692,7 +735,7 @@ struct MonthGridView: View {
     }
 
     private func cell(_ d: String, items: [Occ], tasks: [TaskOcc], inMonth: Bool, today: Bool, height: CGFloat) -> some View {
-        let fit = max(0, Int((height - 30) / 18))
+        let fit = max(0, Int((height - 34) / (compact ? 14 : 18)))
         let shownEvents = Array(items.prefix(fit)), shownTasks = Array(tasks.prefix(max(0, fit - shownEvents.count)))
         let more = items.count + tasks.count - shownEvents.count - shownTasks.count
         return VStack(alignment: compact ? .center : .leading, spacing: 2) {
@@ -702,16 +745,21 @@ struct MonthGridView: View {
                 .frame(minWidth: 26, minHeight: 26)
                 .background(today ? calendarColor : .clear, in: .circle)
             if compact {
-                HStack(spacing: 3) {
-                    ForEach(items.prefix(3)) { CalDot(color: $0.tint, size: 6) }
-                    // a task is a ring, an event a dot: not told apart by colour alone (D-103)
-                    if items.count < 3, let t = tasks.first {
-                        Circle().strokeBorder(Color(hex: t.color), lineWidth: 1.2).frame(width: 6, height: 6).accessibilityHidden(true)
+                ForEach(shownEvents) { EventChip(o: $0, narrow: true) }
+                ForEach(shownTasks) { t in
+                    // a task has a ring, an event a bar: not told apart by colour alone (D-103)
+                    HStack(spacing: 2) {
+                        Circle().strokeBorder(Color(hex: t.color), lineWidth: 1.2).frame(width: 6, height: 6)
+                        Text(t.task.title).font(.system(size: 10)).lineLimit(1)
+                        Spacer(minLength: 0)
                     }
+                }
+                if more > 0, fit > 0 {
+                    Text("\(more) more").font(.system(size: 10)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 ForEach(shownEvents) { o in
-                    EventChip(o: o, selected: handlers.selected == OccRef(o) || handlers.popover.wrappedValue == OccRef(o))
+                    EventChip(o: o, selected: handlers.selected == OccRef(o) || handlers.popover.wrappedValue == OccRef(o), time: size.width > 700)
                         .onTapGesture { handlers.pick(o) }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { handlers.pick(o) }
@@ -727,7 +775,8 @@ struct MonthGridView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(3)
+        .padding(compact ? 1 : 3)
+        .clipped()
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
         .background {
             if !compact {
@@ -740,7 +789,8 @@ struct MonthGridView: View {
             }
         }
         .background((sweep ?? handlers.draft.wrappedValue).map { $0.allDay && $0.first <= d && d <= $0.last } == true
-            ? calendarColor.opacity(0.18) : inMonth ? Color.clear : Color.tertiaryFill.opacity(0.25))
+            ? calendarColor.opacity(0.18) : !inMonth || CalDay.isWeekend(d) ? Color.tertiaryFill.opacity(0.2) : Color.clear)
+        .overlay(alignment: .leading) { Rectangle().fill(Color.separatorLine.opacity(0.6)).frame(width: 0.5) }
         .draftPopover(handlers, anchor: handlers.draft.wrappedValue.map { $0.allDay && $0.last == d } == true)
         .contentShape(.rect)
         .onTapGesture { onDay(d) }
@@ -753,50 +803,76 @@ struct MonthGridView: View {
     }
 }
 
-// MARK: Mac popover
+// MARK: year
 
-/// An event clicked in the Mac's week or month (MacKalPopover): what, when, where, the calendar, the way to join, the
-/// start of the notes; Show Details opens the inspector.
-struct EventPopover: View {
+/// Twelve months, a day darker the more is on it (A2MacRok, A2IphoneRok). A month opens the month view; with room for
+/// it, a day opens that day.
+struct YearGridView: View {
     @Environment(AppModel.self) private var model
-    let ref: OccRef
-    let handlers: CalHandlers
+    let year: String
+    var compact: Bool
+    var onMonth: (String) -> Void
+    var onDay: (String) -> Void
 
     var body: some View {
-        if let o = model.cal.find(id: ref.id, rid: ref.rid) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    CalDot(color: o.tint, size: 10)
-                    Text(o.displayTitle).font(.title3.weight(.semibold)).lineLimit(3).textSelection(.enabled)
+        let months = (0..<12).map { CalDay.addMonths(String(year.prefix(4)) + "-01-01", $0) }
+        let first = months[0], end = CalDay.addMonths(first, 12)
+        let days = (0..<daysBetween(first, end)).map { addDays(first, $0) }
+        let busy = byDay(occurrences(model.cal, days: days), days: days).mapValues(\.count)
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 10 : 24, alignment: .top), count: compact ? 3 : 4),
+                      spacing: compact ? 14 : 24) {
+                ForEach(months, id: \.self) { month($0, busy: busy) }
+            }
+            .padding(compact ? 10 : 20)
+        }
+    }
+
+    private func month(_ m: String, busy: [String: Int]) -> some View {
+        let today = CalDay.today()
+        let grid = CalDay.monthGrid(m)
+        let current = m.prefix(7) == today.prefix(7)
+        return VStack(alignment: .leading, spacing: compact ? 2 : 6) {
+            Button { onMonth(m) } label: {
+                Text(CalFormat.monthName(m)).font(compact ? .footnote.weight(.bold) : .headline)
+                    .foregroundStyle(current ? calendarColor : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(CalFormat.month(m)))
+            Grid(horizontalSpacing: 0, verticalSpacing: compact ? 1 : 3) {
+                if !compact {
+                    GridRow {
+                        ForEach(grid.prefix(7), id: \.self) {
+                            Text(CalFormat.weekday($0).prefix(1).uppercased()).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                        }
+                    }
+                    .accessibilityHidden(true)
                 }
-                if let place = o.ev.location, !place.isEmpty, !o.ev.busy {
-                    Label(place, systemImage: "mappin.and.ellipse").foregroundStyle(.secondary).lineLimit(2)
-                }
-                Label(CalFormat.when(o), systemImage: "clock")
-                if let r = CalFormat.repeatLabel(o.master) { Label(r, systemImage: "repeat").foregroundStyle(.secondary) }
-                Label(o.cal.name, systemImage: "calendar").foregroundStyle(.secondary)
-                let alarms = model.cal.alarmsOf(o.master.id)
-                if !alarms.isEmpty {
-                    Label(alarms.compactMap { $0.offsetMin.map { CalFormat.alarm($0, allDay: o.allDay) } }.joined(separator: ", "), systemImage: "bell")
-                        .foregroundStyle(.secondary)
-                }
-                if !o.ev.busy, let join = safeWebURL(o.ev.conferenceUrl) {
-                    Link(destination: join) { Label("Join Video Call", systemImage: "video") }
-                }
-                if !o.ev.notes.isEmpty, !o.ev.busy {
-                    Divider()
-                    Text(o.ev.notes).font(.callout).lineLimit(4).foregroundStyle(.secondary)
-                }
-                Divider()
-                HStack {
-                    Spacer()
-                    Button("Show Details") { handlers.popover.wrappedValue = nil; handlers.details(o) }
-                        .keyboardShortcut(.defaultAction)
+                ForEach(0..<6, id: \.self) { r in
+                    GridRow {
+                        ForEach(grid[(r * 7)..<(r * 7 + 7)], id: \.self) { d in
+                            if d.prefix(7) != m.prefix(7) {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            } else {
+                                let n = busy[d] ?? 0, isToday = d == today
+                                Text(CalFormat.dayNumber(d))
+                                    .font(compact ? .system(size: 9).monospacedDigit() : .caption.monospacedDigit())
+                                    .fontWeight(isToday ? .bold : .regular)
+                                    .foregroundStyle(isToday ? Color.white : .primary)
+                                    .frame(width: compact ? 15 : 22, height: compact ? 15 : 22)
+                                    .background(isToday ? calendarColor : calendarColor.opacity(n == 0 ? 0 : min(0.36, 0.08 + 0.07 * Double(n))), in: .circle)
+                                    .frame(maxWidth: .infinity)
+                                    .contentShape(.rect)
+                                    .onTapGesture { if compact { onMonth(m) } else { onDay(d) } }
+                                    .accessibilityHidden(compact)
+                                    .accessibilityLabel(Text("\(CalFormat.dayHeader(d)), \(n) events"))
+                                    .accessibilityAddTraits(.isButton)
+                            }
+                        }
+                    }
                 }
             }
-            .font(.callout)
-            .padding(16)
-            .frame(width: 300, alignment: .leading)
         }
     }
 }
