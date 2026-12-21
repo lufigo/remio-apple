@@ -6,7 +6,7 @@ import YrsBridge
 struct YrsBridgeTests {
     private static let vector: [String: String] = {
         let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().appendingPathComponent("../../../../yrs-bridge/tests/vector1.json").standardized
+            .deletingLastPathComponent().appendingPathComponent("../../../remio-core/yrs-bridge/tests/vector1.json").standardized
         let data = try! Data(contentsOf: url)
         let all = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
         return all.compactMapValues { $0 as? String }

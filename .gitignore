@@ -8,3 +8,5 @@ RemioCore/Frameworks/
 RemioCore/Sources/YrsBridge/
 RemioCore/Sources/CalCore/
 RustFFI/target/
+.DS_Store
+dist/

@@ -7,7 +7,7 @@ private let note = "01890000-0000-7000-8000-0000000000aa"
 
 private func vectorUpdate() -> Data {
     let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../../../../yrs-bridge/tests/vector1.json").standardized
+        .appendingPathComponent("../../../remio-core/yrs-bridge/tests/vector1.json").standardized
     let all = try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
     let s = Array((all["update"] as! String).utf8)
     var out = Data()

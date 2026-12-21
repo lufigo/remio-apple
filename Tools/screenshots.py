@@ -1,8 +1,8 @@
-"""Frame the App Store screenshots into apple/fastlane/screenshots/<locale>/.
+"""Frame the App Store screenshots into fastlane/screenshots/<locale>/.
 
-python3 apple/Tools/screenshots.py
+python3 Tools/screenshots.py
 
-Needs Google Chrome (headless) and Pillow. Raw simulator screenshots are in apple/Tools/shots/raw/<lang>/
+Needs Google Chrome (headless) and Pillow. Raw simulator screenshots are in Tools/shots/raw/<lang>/
 (iPhone 18 Pro Max 1320x2868, iPad Pro 13" 2752x2064 landscape), captions and order in SHOTS below.
 App Store takes PNG or JPEG without alpha at exactly these sizes. How the raw shots were taken is in
 docs/APP-STORE.md (Screenshoty)."""

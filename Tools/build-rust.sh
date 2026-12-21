@@ -2,17 +2,17 @@
 # Builds the Rust of the Apple client: the Yjs bridge (yrs-bridge/, D-076) and the calendar core (cal-core/, D-098), as
 # ONE static XCFramework for iOS, the iOS simulator (arm64 and x86_64) and macOS (arm64 and x86_64), plus the Swift
 # bindings of both from UniFFI. One library, because two Rust static libraries each carry the standard library and the
-# Mac linker refuses the duplicate symbols (apple/RustFFI re-exports both crates). Outputs are not committed: run this
+# Mac linker refuses the duplicate symbols (RustFFI re-exports both crates). Outputs are not committed: run this
 # once after checkout and again whenever yrs-bridge/ or cal-core/ changes.
-#   apple/RemioCore/Frameworks/RemioFFI.xcframework
-#   apple/RemioCore/Sources/YrsBridge/yrs_bridge.swift
-#   apple/RemioCore/Sources/CalCore/cal_core.swift
+#   RemioCore/Frameworks/RemioFFI.xcframework
+#   RemioCore/Sources/YrsBridge/yrs_bridge.swift
+#   RemioCore/Sources/CalCore/cal_core.swift
 # Needs rustup (the pinned toolchain is installed on first use) and Xcode.
 set -eu
 
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-CORE="$ROOT/apple/RemioCore"
-FFI="$ROOT/apple/RustFFI"
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+CORE="$ROOT/RemioCore"
+FFI="$ROOT/RustFFI"
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 TARGETS="aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin"
 GEN="$FFI/target/swift"
@@ -22,8 +22,8 @@ rm -rf "$GEN" && mkdir -p "$GEN/headers"
 # The headers go into a folder per module: clang finds <include>/<Module>/module.modulemap.
 bindings() { # crate dir, library name, cargo feature arguments
   (
-    cd "$ROOT/$1"
-    export CARGO_TARGET_DIR="$ROOT/$1/target"
+    cd "$ROOT/remio-core/$1"
+    export CARGO_TARGET_DIR="$ROOT/remio-core/$1/target"
     # shellcheck disable=SC2086
     cargo build --locked --release --lib $3
     # shellcheck disable=SC2086
@@ -37,7 +37,7 @@ bindings() { # crate dir, library name, cargo feature arguments
 bindings yrs-bridge yrs_bridge ""
 bindings cal-core cal_core "--features bindgen"
 
-# The library for every Apple target, from apple/RustFFI with its own lockfile (the same versions as the two crates).
+# The library for every Apple target, from RustFFI with its own lockfile (the same versions as the two crates).
 cd "$FFI"
 export CARGO_TARGET_DIR="$FFI/target"
 TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)

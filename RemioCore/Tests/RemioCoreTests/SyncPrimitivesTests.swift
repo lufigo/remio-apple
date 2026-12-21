@@ -6,8 +6,8 @@ import Testing
 enum SyncVectors {
     static func cases(_ name: String) -> [[String: Any]] {
         var url = URL(fileURLWithPath: #filePath)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        let data = try! Data(contentsOf: url.appending(path: "vectors/sync.json"))
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let data = try! Data(contentsOf: url.appending(path: "remio-core/vectors/sync.json"))
         return (try! JSONSerialization.jsonObject(with: data) as! [String: Any])[name] as! [[String: Any]]
     }
 }

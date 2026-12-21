@@ -8,7 +8,7 @@ import YrsBridge
 struct NoteEditsTests {
     static func vectorDoc() throws -> YrsDoc {
         let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().appendingPathComponent("../../../../yrs-bridge/tests/vector1.json").standardized
+            .deletingLastPathComponent().appendingPathComponent("../../../remio-core/yrs-bridge/tests/vector1.json").standardized
         let all = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: String]
         let s = Array(all["update"]!.utf8)
         var bytes = Data()

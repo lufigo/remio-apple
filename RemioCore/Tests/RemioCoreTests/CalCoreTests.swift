@@ -4,11 +4,11 @@ import Testing
 
 /// The calendar core through its UniFFI bindings (D-098), with the vectors the web, server and Android share.
 @Suite struct CalCoreTests {
-    /// cal-core/tests/vectors/recurrence.json at the repo root, read from the source tree like `swift test` sees it.
+    /// cal-core/tests/vectors/recurrence.json in the remio-core submodule, read from the source tree like `swift test` sees it.
     static func cases(_ name: String) -> [[String: Any]] {
         var url = URL(fileURLWithPath: #filePath)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        let data = try! Data(contentsOf: url.appending(path: "cal-core/tests/vectors/recurrence.json"))
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let data = try! Data(contentsOf: url.appending(path: "remio-core/cal-core/tests/vectors/recurrence.json"))
         let vectors = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
         return vectors[name] as! [[String: Any]]
     }

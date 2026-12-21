@@ -1,7 +1,7 @@
 """iOS app icon, the same as the Android and Google Play icon (blue gradient, white ring with a check;
 design/store/icon.html variant c, 512 geometry scaled to 1024). Needs Pillow.
 
-python3 apple/Tools/appicon.py"""
+python3 Tools/appicon.py"""
 import os
 from PIL import Image, ImageDraw
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Remio", "Assets.xcassets", "AppIcon.appiconset")

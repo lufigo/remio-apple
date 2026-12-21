@@ -12,8 +12,8 @@ crate-type = ["staticlib"]
 path = "src/lib.rs"
 
 [dependencies]
-yrs_bridge = { path = "../../yrs-bridge" }
-cal_core = { path = "../../cal-core", features = ["uniffi"] }
+yrs_bridge = { path = "../remio-core/yrs-bridge" }
+cal_core = { path = "../remio-core/cal-core", features = ["uniffi"] }
 
 [profile.release]
 opt-level = "s"

@@ -4,7 +4,7 @@
 <dict>
 	<!-- Version from GitHub (D-081): Sparkle reads the feed, checks every update against this public key. -->
 	<key>SUFeedURL</key>
-	<string>https://github.com/lufigo/remio/releases/download/mac-appcast/appcast.xml</string>
+	<string>https://github.com/lufigo/remio-apple/releases/download/mac-appcast/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>$(SPARKLE_PUBLIC_KEY)</string>
 	<key>SUEnableAutomaticChecks</key>
