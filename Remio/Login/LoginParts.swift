@@ -89,7 +89,7 @@ struct PasswordInput: View {
                 shown.toggle()
             } label: {
                 Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.secondary)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .frame(minWidth: touchTarget, minHeight: touchTarget, alignment: .trailing)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(shown ? Text("Hide password") : Text("Show password"))

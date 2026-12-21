@@ -95,9 +95,9 @@ struct RemioCommands: Commands {
         // Find is in Edit, after the text commands (MacMenu)
         CommandGroup(after: .textEditing) {
             Divider()
-            Button("Find") { if let actions { actions.search() } else { notesSearch?() } }
+            Button("Find") { if let cal { cal.find() } else if let actions { actions.search() } else { notesSearch?() } }
                 .keyboardShortcut("f")
-                .disabled(actions == nil && notesSearch == nil)
+                .disabled(cal == nil && actions == nil && notesSearch == nil)
         }
         CommandMenu("Calendar") {
             Button("Go to Today") { cal?.today() }

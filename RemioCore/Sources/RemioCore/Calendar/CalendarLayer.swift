@@ -114,6 +114,22 @@ public func movePatch(_ o: Occ, days: Int, minutes: Int, device: TimeZone = .cur
     return ["start": .string(wallIn(s, o.startTz, device: device)), "end": .string(wallIn(e, o.endTz ?? o.startTz, device: device))]
 }
 
+/// A drag from one point of the time grid to another, in minutes from the first day's midnight: ordered, on 15 minute
+/// steps and at least one step long.
+public func sweptSpan(_ a: Int, _ b: Int, step: Int = dragStepMinutes) -> (from: Int, to: Int) {
+    let snap = { (m: Int) in Int((Double(m) / Double(step)).rounded()) * step }
+    let p = snap(a), q = snap(b), from = min(p, q)
+    return (from, max(p, q, from + step))
+}
+
+/// A timed occurrence with its end moved by minutes, never shorter than one step. Nil when it does not change.
+public func resizePatch(_ o: Occ, minutes: Int, device: TimeZone = .current) -> Patch? {
+    guard !o.allDay else { return nil }
+    let end = max(o.startAt.addingTimeInterval(TimeInterval(dragStepMinutes * 60)), o.endAt.addingTimeInterval(TimeInterval(minutes * 60)))
+    guard end != o.endAt else { return nil }
+    return ["start": .string(wallIn(o.startAt, o.startTz, device: device)), "end": .string(wallIn(end, o.endTz ?? o.startTz, device: device))]
+}
+
 /// Whether an occurrence may be dragged: a calendar the user writes to (or an invitation that allows edits), not busy time.
 public func canDrag(_ o: Occ, cal: CalData) -> Bool { cal.canEditOcc(o) }
 

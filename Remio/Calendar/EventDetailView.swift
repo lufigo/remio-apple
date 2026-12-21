@@ -104,7 +104,7 @@ struct EventDetailView: View {
                             Button(c.name) { model.copyOcc(o, to: c.id) }
                         }
                     } label: {
-                        Label("Copy to…", systemImage: "doc.on.doc").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                        Label("Copy to…", systemImage: "doc.on.doc").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                     }
                 } footer: {
                     Text("A copy of this occurrence in a calendar of yours, as an event of its own.")
@@ -197,7 +197,7 @@ private struct OwnAlarmsRows: View {
                 Button {
                     model.setAlarms(eventId: occ.master.id, calendarId: occ.master.calendarId, offsets: offsets.filter { $0 != a.offsetMin })
                 } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(.borderless).frame(minWidth: touchTarget, minHeight: touchTarget)
                     .accessibilityLabel(Text("Remove Alert"))
             }
         }
@@ -209,7 +209,7 @@ private struct OwnAlarmsRows: View {
                     }
                 }
             } label: {
-                Label("Add Alert", systemImage: "bell.badge").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                Label("Add Alert", systemImage: "bell.badge").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
             }
         }
     }
@@ -233,7 +233,7 @@ private struct InviteAnswerSection: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel(Text("Your Answer"))
-            .frame(minHeight: 44)
+            .frame(minHeight: touchTarget)
             Picker("Show In", selection: Binding(get: { invite.displayCalendarId ?? "" }, set: { model.showInvite(invite, in: $0.isEmpty ? nil : $0) })) {
                 Text("Default Calendar").tag("")
                 ForEach(model.cal.calendars.filter { $0.role == .owner }) { c in
@@ -292,7 +292,7 @@ private struct AttendeesSection: View {
                     Spacer(minLength: 8)
                     Text("Organizer").foregroundStyle(.secondary)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
             }
             ForEach(attendees?.attendees ?? []) { a in
                 HStack(spacing: 10) {
@@ -302,18 +302,18 @@ private struct AttendeesSection: View {
                     response(CalResponse.of(a.response)).font(.footnote)
                     if canInvite {
                         Button { model.uninvite(a.userId, from: occ) } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Remove \(a.displayName)"))
                     }
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
             }
             // Find a Time (D-108): for anyone who may move a timed event, the organizer or an attendee allowed to edit
             if attendees?.attendees.isEmpty == false, !occ.allDay, model.cal.canEditOcc(occ) {
                 Button(action: onFindTime) {
-                    Label("Find a Time", systemImage: "calendar.badge.clock").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                    Label("Find a Time", systemImage: "calendar.badge.clock").frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                 }
             }
             if canInvite {
@@ -323,7 +323,7 @@ private struct AttendeesSection: View {
                         .autocorrectionDisabled()
                         .capitalization(.never)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
                 ForEach(guests) { g in
                 HStack(spacing: 10) {
                     Image(systemName: "envelope.fill").font(.footnote).foregroundStyle(.secondary)
@@ -337,13 +337,13 @@ private struct AttendeesSection: View {
                     response(g.response).font(.footnote)
                     if canInvite {
                         Button { model.removeGuest(g) } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Remove \(g.name ?? g.email)"))
                     }
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
                 .accessibilityElement(children: .combine)
             }
             ForEach(found ?? []) { p in
@@ -353,7 +353,7 @@ private struct AttendeesSection: View {
                         Spacer()
                         Button("Invite") { model.invite(p.id, to: occ); query = "" }.buttonStyle(.borderless)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: touchTarget)
                 }
                 if found?.isEmpty == true, asEmail == nil { Text("No one found").foregroundStyle(.secondary) }
                 if let e = asEmail {
@@ -372,7 +372,7 @@ private struct AttendeesSection: View {
                             }
                             .buttonStyle(.borderless)
                         }
-                        .frame(minHeight: 44)
+                        .frame(minHeight: touchTarget)
                     } else if mail != nil {
                         Text("Invitations by email are turned off on this server.").foregroundStyle(.secondary)
                     }

@@ -17,6 +17,12 @@ struct CalHandlers {
     /// The event whose detail or popover is open, for its highlight.
     var selected: OccRef?
     var popover: Binding<OccRef?>
+    /// The new event drawn by dragging, waiting in the Mac's popover.
+    var draft: Binding<CalDraft?>
+    /// A drag let go: the Mac keeps it as the draft, iPhone and iPad open the editor.
+    var create: (CalDraft) -> Void
+    /// More Options of the popover: the editor with what is filled in (title, calendar).
+    var more: (CalDraft, String, String) -> Void
 }
 
 private extension TaskOcc {
@@ -167,10 +173,13 @@ private enum GridEntry {
 private struct GridDrag: Equatable {
     var key: String
     var offset: CGSize
+    /// The end is dragged, not the whole block.
+    var resize = false
 }
 
-/// Hours down, days across, all-day events and untimed tasks above. A double tap on an empty spot makes a new event
-/// there; a block moves by dragging (a long press first on touch), in 15 minute steps.
+/// Hours down, days across, all-day events and untimed tasks above. A drag or a double tap on an empty spot makes a new
+/// event there; a block moves by dragging and its bottom edge changes the length (a long press first on touch), in 15
+/// minute steps.
 struct TimeGridView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -182,6 +191,9 @@ struct TimeGridView: View {
     @ScaledMetric(relativeTo: .caption) private var hour: CGFloat = 52
     private let gutter: CGFloat = 52
     @State private var drag: GridDrag?
+    /// The new event while it is being drawn.
+    @State private var sweep: CalDraft?
+    @State private var laneWidth: CGFloat = 0
     @State private var lifted = 0
     @State private var scroll = ScrollPosition(edge: .top)
 
@@ -199,7 +211,7 @@ struct TimeGridView: View {
                     .frame(height: hour * 24)
             }
             .scrollPosition($scroll)
-            .scrollDisabled(drag != nil)
+            .scrollDisabled(drag != nil || sweep != nil)
             .onAppear { scroll.scrollTo(y: CGFloat(startHour) * hour) }
             .onChange(of: days) { scroll.scrollTo(y: CGFloat(startHour) * hour) }
         }
@@ -227,7 +239,7 @@ struct TimeGridView: View {
                             .frame(minWidth: 32, minHeight: 32)
                             .background(today ? calendarColor : .clear, in: .circle)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: touchTarget)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -239,10 +251,9 @@ struct TimeGridView: View {
     }
 
     @ViewBuilder private func allDayStrip(_ map: [String: [Occ]], tasks: [String: [TaskOcc]]) -> some View {
-        let any = days.contains { map[$0]?.contains(where: \.allDay) == true || tasks[$0]?.contains { $0.time == nil } == true }
-        if any {
+        let drawn = sweep ?? handlers.draft.wrappedValue
             HStack(alignment: .top, spacing: 0) {
-                Text("all-day").font(.caption2).foregroundStyle(.secondary).frame(width: gutter, alignment: .trailing).padding(.trailing, 6)
+                Text("all-day").font(.caption2).foregroundStyle(.secondary).frame(width: gutter - 6, alignment: .trailing).padding(.trailing, 6)
                 ForEach(days, id: \.self) { d in
                     VStack(spacing: 2) {
                         ForEach((map[d] ?? []).filter(\.allDay)) { o in
@@ -258,16 +269,37 @@ struct TimeGridView: View {
                                 .draggable(CalDrag.task(t.task))
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .top)
+                    .frame(maxWidth: .infinity, minHeight: 24, maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 1)
+                    .background {
+                        Color.clear.contentShape(.rect)
+                            .calSweep(space: "calLane") { a, b in
+                                sweep = .days(days[column(a.x)], days[column(b.x)])
+                            } ended: { letGo() }
+                    }
+                    .background(drawn.map { $0.allDay && $0.first <= d && d <= $0.last } == true ? calendarColor.opacity(0.18) : .clear)
+                    .draftPopover(handlers, anchor: handlers.draft.wrappedValue.map { $0.allDay && $0.last == d } == true)
                     .contentShape(.rect)
                     .dropDestination(for: String.self) { items, _ in
                         items.first.map { model.drop($0, on: d, notice: handlers.notice) } ?? false
                     }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { laneWidth = $0 }
+            .coordinateSpace(.named("calLane"))
             .padding(.vertical, 4)
-        }
+    }
+
+    private func column(_ x: CGFloat) -> Int {
+        let w = (laneWidth - gutter) / CGFloat(max(1, days.count))
+        return w > 0 ? min(days.count - 1, max(0, Int((x - gutter) / w))) : 0
+    }
+
+    private func letGo() {
+        guard let d = sweep else { return }
+        sweep = nil
+        handlers.create(d)
     }
 
     private func grid(_ map: [String: [Occ]], tasks: [String: [TaskOcc]]) -> some View {
@@ -301,6 +333,14 @@ struct TimeGridView: View {
                         let minutes = Int((v.location.y / hour * 2).rounded(.down)) * 30
                         onNew(days[i], min(23 * 60 + 30, max(0, minutes)))
                     })
+                    .calSweep(space: "calGrid") { a, b in
+                        let at = { (p: CGPoint) -> Int in
+                            let i = colW > 0 ? min(days.count - 1, max(0, Int((p.x - gutter) / colW))) : 0
+                            return i * 1440 + Int(min(24, max(0, p.y / hour)) * 60)
+                        }
+                        let s = sweptSpan(at(a), at(b)), last = (s.to - 1) / 1440 // an end at midnight belongs to the day before
+                        sweep = CalDraft(first: days[s.from / 1440], last: days[last], start: s.from % 1440, end: s.to - last * 1440)
+                    } ended: { letGo() }
                     .accessibilityHidden(true)
                 // events and timed tasks
                 ForEach(Array(days.enumerated()), id: \.offset) { i, d in
@@ -310,11 +350,34 @@ struct TimeGridView: View {
                         let top = max(0, p.item.start.timeIntervalSince(dayStart)) / 3600 * hour
                         let bottom = min(24 * 3600, p.item.end.timeIntervalSince(dayStart)) / 3600 * hour
                         let w = colW / CGFloat(max(1, p.cols))
-                        block(p.item, day: i, colW: colW, height: max(22, bottom - top - 1))
-                            .frame(width: max(0, w - 2), height: max(22, bottom - top - 1))
+                        let stretch = drag?.key == p.item.key && drag?.resize == true ? drag!.offset.height : 0
+                        let height = max(22, bottom - top - 1 + stretch)
+                        block(p.item, day: i, colW: colW, height: height)
+                            .frame(width: max(0, w - 2), height: height)
                             .offset(x: gutter + colW * CGFloat(i) + w * CGFloat(p.col) + 1, y: top)
-                            .offset(drag?.key == p.item.key ? drag!.offset : .zero)
+                            .offset(drag?.key == p.item.key && drag?.resize == false ? drag!.offset : .zero)
                             .zIndex(drag?.key == p.item.key ? 1 : 0)
+                    }
+                }
+                // the event being drawn
+                if let drawn = sweep ?? handlers.draft.wrappedValue, let from = drawn.start, let to = drawn.end {
+                    ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                        if drawn.first <= d && d <= drawn.last {
+                            let top = d == drawn.first ? CGFloat(from) / 60 * hour : 0
+                            let bottom = d == drawn.last ? CGFloat(to) / 60 * hour : 24 * hour
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("New Event").font(.caption.weight(.semibold))
+                                Text(CalFormat.time(instantOf(drawn.walls.start, nil))).font(.caption2)
+                            }
+                            .lineLimit(1)
+                            .padding(.horizontal, 4).padding(.vertical, 2)
+                            .frame(width: max(0, colW - 2), height: max(14, bottom - top - 1), alignment: .topLeading)
+                            .background(calendarColor.opacity(0.25), in: .rect(cornerRadius: 5))
+                            .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(calendarColor, lineWidth: 1) }
+                            .clipped()
+                            .draftPopover(handlers, anchor: sweep == nil && d == drawn.first)
+                            .offset(x: gutter + colW * CGFloat(i) + 1, y: top)
+                        }
                     }
                 }
                 // now
@@ -333,13 +396,14 @@ struct TimeGridView: View {
                 }
                 .allowsHitTesting(false)
             }
+            .coordinateSpace(.named("calGrid"))
         }
     }
 
     // MARK: blocks and dragging
 
     @ViewBuilder private func block(_ e: GridEntry, day: Int, colW: CGFloat, height: CGFloat) -> some View {
-        let lift = drag?.key == e.key && !reduceMotion
+        let lift = drag?.key == e.key && drag?.resize == false && !reduceMotion
         switch e {
         case .event(let o):
             let ref = OccRef(o)
@@ -360,6 +424,9 @@ struct TimeGridView: View {
                         Button("Move 15 Minutes Earlier") { if let p = movePatch(o, days: 0, minutes: -15) { model.editOcc(o, p) } }
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    if canDrag(o, cal: model.cal) && height >= 30 { resizeHandle(o, day: day, colW: colW) }
+                }
                 .popoverIf(handlers.popover, ref: ref) { EventPopover(ref: ref, handlers: handlers) }
         case .task(let t):
             TaskBlock(t: t, open: { handlers.openTask(t.task) })
@@ -374,41 +441,58 @@ struct TimeGridView: View {
         }
     }
 
+    /// The bottom edge of a block: dragging it changes when the event ends.
+    private func resizeHandle(_ o: Occ, day: Int, colW: CGFloat) -> some View {
+        Color.clear
+            .frame(height: platformMac ? 6 : 14)
+            .contentShape(.rect)
+            #if os(macOS)
+            .pointerStyle(.frameResize(position: .bottom))
+            #endif
+            .gesture(moveGesture(key: o.key, allowed: true, colW: colW, day: day, resize: true) { _, minutes in
+                guard let patch = resizePatch(o, minutes: minutes) else { return false }
+                model.editOcc(o, patch)
+                return true
+            })
+            .onTapGesture { handlers.pick(o) }
+            .accessibilityHidden(true)
+    }
+
     /// Lifts after a long press on touch, at once with a pointer on the Mac. On release the block settles on its 15
     /// minute slot in 120 ms; a refused move goes back in 200 ms with a message (D-102). Reduce Motion: no lift, no
     /// settling, the block still follows the finger.
-    private func moveGesture(key: String, allowed: Bool, colW: CGFloat, day: Int, commit: @escaping (Int, Int) -> Bool) -> some Gesture {
+    private func moveGesture(key: String, allowed: Bool, colW: CGFloat, day: Int, resize: Bool = false, commit: @escaping (Int, Int) -> Bool) -> some Gesture {
         #if os(iOS)
-        return LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
+        return LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .onChanged { v in
                 guard case .second(true, let d) = v else { return }
                 guard allowed else { return }
                 if drag?.key != key {
                     lifted += 1
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { drag = GridDrag(key: key, offset: .zero) }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { drag = GridDrag(key: key, offset: .zero, resize: resize) }
                 }
-                if let d { drag = GridDrag(key: key, offset: d.translation) }
+                if let d { drag = GridDrag(key: key, offset: d.translation, resize: resize) }
             }
             .onEnded { v in
                 guard case .second(true, let d) = v else { return }
                 guard allowed else { handlers.notice(String(localized: "You can’t change events in this calendar.")); return }
-                finish(key: key, translation: d?.translation ?? .zero, colW: colW, day: day, commit: commit)
+                finish(key: key, translation: d?.translation ?? .zero, colW: colW, day: day, resize: resize, commit: commit)
             }
         #else
-        return DragGesture(minimumDistance: 4)
+        return DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { v in
                 guard allowed else { return }
-                drag = GridDrag(key: key, offset: v.translation)
+                drag = GridDrag(key: key, offset: v.translation, resize: resize)
             }
             .onEnded { v in
                 guard allowed else { handlers.notice(String(localized: "You can’t change events in this calendar.")); return }
-                finish(key: key, translation: v.translation, colW: colW, day: day, commit: commit)
+                finish(key: key, translation: v.translation, colW: colW, day: day, resize: resize, commit: commit)
             }
         #endif
     }
 
-    private func finish(key: String, translation: CGSize, colW: CGFloat, day: Int, commit: @escaping (Int, Int) -> Bool) {
-        let shift = colW > 0 ? Int((translation.width / colW).rounded()) : 0
+    private func finish(key: String, translation: CGSize, colW: CGFloat, day: Int, resize: Bool, commit: @escaping (Int, Int) -> Bool) {
+        let shift = colW > 0 && !resize ? Int((translation.width / colW).rounded()) : 0
         let dDays = min(days.count - 1, max(0, day + shift)) - day
         let minutes = snappedMinutes(points: translation.height, hourHeight: hour)
         let snapped = CGSize(width: CGFloat(dDays) * colW, height: CGFloat(minutes) / 60 * hour)
@@ -422,7 +506,7 @@ struct TimeGridView: View {
             drag = nil
             return
         }
-        withAnimation(.easeOut(duration: 0.12)) { drag = GridDrag(key: key, offset: snapped) }
+        withAnimation(.easeOut(duration: 0.12)) { drag = GridDrag(key: key, offset: snapped, resize: resize) }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
             if commit(dDays, minutes) {
@@ -565,6 +649,9 @@ struct MonthGridView: View {
     var onDay: (String) -> Void
     /// iPhone: dots only, the day opens below; iPad and Mac: titles in the cells.
     var compact: Bool
+    /// The new event while it is being drawn over days.
+    @State private var sweep: CalDraft?
+    @State private var size = CGSize.zero
 
     var body: some View {
         let days = CalDay.monthGrid(month)
@@ -591,8 +678,17 @@ struct MonthGridView: View {
                         Divider()
                     }
                 }
+                .coordinateSpace(.named("calMonth"))
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             }
         }
+    }
+
+    /// The day of the grid under a point.
+    private func day(at p: CGPoint) -> String {
+        let col = size.width > 0 ? min(6, max(0, Int(p.x / (size.width / 7)))) : 0
+        let row = size.height > 0 ? min(5, max(0, Int(p.y / (size.height / 6)))) : 0
+        return CalDay.monthGrid(month)[row * 7 + col]
     }
 
     private func cell(_ d: String, items: [Occ], tasks: [TaskOcc], inMonth: Bool, today: Bool, height: CGFloat) -> some View {
@@ -633,7 +729,19 @@ struct MonthGridView: View {
         }
         .padding(3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
-        .background(inMonth ? Color.clear : Color.tertiaryFill.opacity(0.25))
+        .background {
+            if !compact {
+                Color.clear.contentShape(.rect)
+                    .calSweep(space: "calMonth") { a, b in sweep = .days(day(at: a), day(at: b)) } ended: {
+                        guard let drawn = sweep else { return }
+                        sweep = nil
+                        handlers.create(drawn)
+                    }
+            }
+        }
+        .background((sweep ?? handlers.draft.wrappedValue).map { $0.allDay && $0.first <= d && d <= $0.last } == true
+            ? calendarColor.opacity(0.18) : inMonth ? Color.clear : Color.tertiaryFill.opacity(0.25))
+        .draftPopover(handlers, anchor: handlers.draft.wrappedValue.map { $0.allDay && $0.last == d } == true)
         .contentShape(.rect)
         .onTapGesture { onDay(d) }
         .dropDestination(for: String.self) { payloads, _ in

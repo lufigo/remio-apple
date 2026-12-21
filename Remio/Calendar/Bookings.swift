@@ -117,7 +117,7 @@ struct SchedulingSection: View {
 
     private func row(_ title: LocalizedStringKey, _ symbol: String, _ s: BookingsStart) -> some View {
         Button { open = s } label: {
-            Label(title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+            Label(title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -187,7 +187,7 @@ struct BookingsView: View {
                         Text("Create a meeting type and send its link. Guests pick a time when you are free.").foregroundStyle(.secondary)
                     }
                     Button { editing = TypeEdit(type: nil) } label: {
-                        Label("New Meeting Type", systemImage: "plus").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                        Label("New Meeting Type", systemImage: "plus").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                     }
                     .disabled(types.filter(\.mine).count >= (info?.typesMax ?? 50))
                 } header: {
@@ -362,7 +362,7 @@ struct BookingRow: View {
             Spacer(minLength: 0)
             if booking.status != "confirmed" { StatusTag(status: booking.status) }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: touchTarget)
     }
 }
 
@@ -461,7 +461,7 @@ struct BookingRequestView: View {
                     Spacer(minLength: 8)
                     StatusTag(status: booking.status)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
                 Label(bookingWhen(booking), systemImage: "calendar")
                 if let type { Label(locationText(type), systemImage: locationSymbol(type.locationKind)) }
                 if !booking.guestTz.isEmpty, booking.guestTz != TimeZone.current.identifier,

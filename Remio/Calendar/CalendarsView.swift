@@ -5,19 +5,17 @@ import SwiftUI
 /// edits and deletes (to the trash, with Undo, D-042).
 struct CalendarsList: View {
     @Environment(AppModel.self) private var model
-    @State private var editing: CalendarT?
-    @State private var creating = false
-    @State private var sharing: CalendarT?
-    @State private var adding: CalAddKind?
+    /// Shown by `calendarSheets` on the List this section is in.
+    @Binding var sheet: CalendarSheet?
 
     var body: some View {
         Section {
             ForEach(model.cal.calendars) { c in
-                HStack(spacing: 12) {
+                HStack(spacing: platformMac ? 6 : 12) {
                     Button { model.setHidden(c, !c.hidden) } label: {
                         Image(systemName: c.hidden ? "circle" : "checkmark.circle.fill")
-                            .font(.title3).foregroundStyle(c.tint)
-                            .frame(minWidth: 44, minHeight: 44)
+                            .font(platformMac ? .body : .title3).foregroundStyle(c.tint)
+                            .frame(minWidth: touchTarget, minHeight: touchTarget)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -42,42 +40,35 @@ struct CalendarsList: View {
                     if c.shared { Image(systemName: "person.2").foregroundStyle(.secondary).accessibilityLabel(Text("Shared")) }
                 }
                 .contextMenu {
-                    Button(c.role == .owner ? "Sharing and Settings…" : "Calendar Settings…", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sharing = c }
+                    Button(c.role == .owner ? "Sharing and Settings…" : "Calendar Settings…", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sheet = .sharing(c) }
                     if c.role == .owner {
-                        Button("Edit Calendar…", systemImage: "pencil") { editing = c }
+                        Button("Edit Calendar…", systemImage: "pencil") { sheet = .editing(c) }
                         Button("Delete Calendar", systemImage: "trash", role: .destructive) { model.deleteCalendar(c) }
                     }
                 }
                 .swipeActions(edge: .trailing) {
                     if c.role == .owner {
                         Button("Delete", systemImage: "trash", role: .destructive) { model.deleteCalendar(c) }
-                        Button("Edit", systemImage: "pencil") { editing = c }.tint(.gray)
+                        Button("Edit", systemImage: "pencil") { sheet = .editing(c) }.tint(.gray)
                     }
-                    Button(c.role == .owner ? "Share" : "Settings", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sharing = c }.tint(.blue)
+                    Button(c.role == .owner ? "Share" : "Settings", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sheet = .sharing(c) }.tint(.blue)
                 }
             }
             Menu {
-                Button("New Calendar", systemImage: "plus") { creating = true }
+                Button("New Calendar", systemImage: "plus") { sheet = .new }
                 Divider()
-                Button("Subscribe to an Address…", systemImage: CalKind.subscription.symbol) { adding = .subscription }
-                Button("Holidays…", systemImage: CalKind.holidays.symbol) { adding = .holidays }
-                Button("Connect a CalDAV Account…", systemImage: CalKind.caldav.symbol) { adding = .caldav }
+                Button("Subscribe to an Address…", systemImage: CalKind.subscription.symbol) { sheet = .adding(.subscription) }
+                Button("Holidays…", systemImage: CalKind.holidays.symbol) { sheet = .adding(.holidays) }
+                Button("Connect a CalDAV Account…", systemImage: CalKind.caldav.symbol) { sheet = .adding(.caldav) }
             } label: {
-                Label("Add Calendar", systemImage: "plus").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                Label("Add Calendar", systemImage: "plus").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
             }
             .menuIndicator(.hidden)
+            #if os(macOS)
+            .menuStyle(.button).buttonStyle(.plain)
+            #endif
         } header: {
             Text("Calendars")
-        }
-        .sheet(item: $editing) { c in CalendarEditSheet(calendar: c).macSheet(width: 380, height: 360) }
-        .sheet(item: $sharing) { c in CalendarShareView(calendarId: c.id).macSheet(width: 460, height: 600) }
-        .sheet(isPresented: $creating) { CalendarEditSheet(calendar: nil).macSheet(width: 380, height: 360) }
-        .sheet(item: $adding) { k in
-            CalAddView(kind: k) { id in
-                // the new calendar's settings: where it comes from, how often it refreshes
-                Task { try? await Task.sleep(for: .milliseconds(400)); sharing = model.cal.calMap[id] }
-            }
-            .macSheet(width: 460, height: 520)
         }
     }
 
@@ -87,6 +78,44 @@ struct CalendarsList: View {
         case .write: "Can edit"
         case .read: "View only"
         case .busy: "Busy times only"
+        }
+    }
+}
+
+/// The sheets of the calendars list.
+enum CalendarSheet: Identifiable {
+    case new, editing(CalendarT), sharing(CalendarT), adding(CalAddKind)
+    var id: String {
+        switch self {
+        case .new: "new"
+        case .editing(let c): "edit \(c.id)"
+        case .sharing(let c): "share \(c.id)"
+        case .adding(let k): "add \(k.rawValue)"
+        }
+    }
+}
+
+extension View {
+    func calendarSheets(_ sheet: Binding<CalendarSheet?>) -> some View { modifier(CalendarSheets(sheet: sheet)) }
+}
+
+private struct CalendarSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var sheet: CalendarSheet?
+
+    func body(content: Content) -> some View {
+        content.sheet(item: $sheet) { s in
+            switch s {
+            case .new: CalendarEditSheet(calendar: nil).macSheet(width: 380, height: 360)
+            case .editing(let c): CalendarEditSheet(calendar: c).macSheet(width: 380, height: 360)
+            case .sharing(let c): CalendarShareView(calendarId: c.id).macSheet(width: 460, height: 600)
+            case .adding(let k):
+                CalAddView(kind: k) { id in
+                    // the new calendar's settings: where it comes from, how often it refreshes
+                    Task { try? await Task.sleep(for: .milliseconds(400)); if let c = model.cal.calMap[id] { sheet = .sharing(c) } }
+                }
+                .macSheet(width: 460, height: 520)
+            }
         }
     }
 }
@@ -132,7 +161,7 @@ struct InvitationsSection: View {
                             Text(p.event.title.isEmpty ? String(localized: "New Event") : p.event.title).foregroundStyle(.primary).lineLimit(1)
                             Text(when(p.event)).font(.caption).foregroundStyle(.secondary)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -167,7 +196,7 @@ struct CalendarEditSheet: View {
                             Button { color = c } label: {
                                 Circle().fill(Color(hex: c)).frame(width: 32, height: 32)
                                     .overlay { if c == color { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.white) } }
-                                    .frame(minWidth: 44, minHeight: 44)
+                                    .frame(minWidth: touchTarget, minHeight: touchTarget)
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.plain)

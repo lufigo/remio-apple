@@ -91,6 +91,22 @@ struct CalendarLayerTests {
         #expect(movePatch(allDay, days: 0, minutes: 30, device: prg) == nil)
     }
 
+    @Test func aSweptSpanIsOrderedSnappedAndAtLeastAStep() {
+        #expect(sweptSpan(600, 662) == (600, 660))
+        #expect(sweptSpan(662, 600) == (600, 660))
+        #expect(sweptSpan(601, 604) == (600, 615))
+        #expect(sweptSpan(1380, 1440 + 30) == (1380, 1470))
+    }
+
+    @Test func resizingMovesOnlyTheEnd() {
+        let o = base.occOf([base.standup()], "2026-12-16")
+        #expect(resizePatch(o, minutes: 0, device: prg) == nil)
+        #expect(resizePatch(o, minutes: 45, device: prg) == ["start": .string("2026-12-16T09:00"), "end": .string("2026-12-16T10:15")])
+        #expect(resizePatch(o, minutes: -120, device: prg) == ["start": .string("2026-12-16T09:00"), "end": .string("2026-12-16T09:15")])
+        let allDay = base.occOf([base.rec("A", ["title": "Dovolená", "start": "2026-12-16", "end": "2026-12-18"])], "2026-12-16")
+        #expect(resizePatch(allDay, minutes: 30, device: prg) == nil)
+    }
+
     @Test func onlyWritableNonBusyEventsDrag() {
         let o = base.occOf([base.standup()], "2026-12-16")
         #expect(canDrag(o, cal: cal([base.standup()])))

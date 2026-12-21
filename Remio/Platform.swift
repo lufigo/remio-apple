@@ -139,6 +139,14 @@ extension Color {
     #endif
 }
 
+/// The smallest height (and width of an icon button) of a row one taps: 44 pt on touch (D-103), a plain Mac row with
+/// a pointer.
+#if os(macOS)
+let touchTarget: CGFloat = 22
+#else
+let touchTarget: CGFloat = 44
+#endif
+
 /// True on the Mac, for small layout differences that do not need their own view.
 #if os(macOS)
 let platformMac = true

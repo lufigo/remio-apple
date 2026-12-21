@@ -135,6 +135,9 @@ struct SettingsSection: View {
             DatePicker("All-day reminders", selection: Binding {
                 DateText.timeDate(me.prefs?.allDayTime ?? "09:00") ?? Date()
             } set: { d in save { try await model.updateMe(allDayTime: DateText.hhmm(d)) } }, displayedComponents: .hourAndMinute)
+            // on one row: on the Section every row would get its own copy
+            .sheet(isPresented: $password) { PasswordSheet(hasPassword: me.hasPassword) }
+            .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
             Toggle("Notify me of assigned tasks", isOn: Binding { me.prefs?.notifyAssigned ?? true } set: { v in
                 save { try await model.updateMe(notifyAssigned: v) }
             })
@@ -143,8 +146,6 @@ struct SettingsSection: View {
             }
         }
         .onAppear { name = me.displayName }
-        .sheet(isPresented: $password) { PasswordSheet(hasPassword: me.hasPassword) }
-        .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
     }
 
     private func save(_ work: @escaping () async throws -> Void) {

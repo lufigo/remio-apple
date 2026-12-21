@@ -137,7 +137,7 @@ struct CalAddView: View {
                         LabeledContent { Text(a.host) } label: { Text(a.username).foregroundStyle(.primary) }
                             .contentShape(.rect)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: touchTarget)
                     .disabled(busy)
                 }
             }
@@ -183,7 +183,7 @@ struct CalAddView: View {
                         if connected { Text("connected").font(.footnote).foregroundStyle(.secondary) }
                         else if r.readOnly == true { Text("View only").font(.footnote).foregroundStyle(.secondary) }
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: touchTarget)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

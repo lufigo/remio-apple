@@ -39,7 +39,7 @@ struct CalSearchResults: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: touchTarget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -61,10 +61,10 @@ struct TaskLayerSection: View {
                 ForEach(model.library.lists) { l in
                     let on = !model.calTasksOff.contains(l.id)
                     Button { model.toggleTaskLayer(l.id) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: platformMac ? 6 : 12) {
                             Image(systemName: on ? "checkmark.square.fill" : "square")
-                                .font(.title3).foregroundStyle(Color(hex: l.color))
-                                .frame(minWidth: 44, minHeight: 44)
+                                .font(platformMac ? .body : .title3).foregroundStyle(Color(hex: l.color))
+                                .frame(minWidth: touchTarget, minHeight: touchTarget)
                             Text(l.name).lineLimit(1)
                             Spacer(minLength: 0)
                         }
@@ -89,6 +89,7 @@ struct CalActions {
     var show: (CalTab) -> Void
     var tab: CalTab
     var importIcs: () -> Void
+    var find: () -> Void
 }
 
 extension FocusedValues {

@@ -6,6 +6,8 @@ import SwiftUI
 struct EventEditView: View {
     enum Mode {
         case new(day: String, minute: Int?, calendarId: String?)
+        /// Drawn by dragging, with what the quick popover already has.
+        case draft(CalDraft, title: String, calendarId: String?)
         case edit(Occ)
     }
 
@@ -182,6 +184,17 @@ struct EventEditView: View {
             f.start = base.addingTimeInterval(TimeInterval(m * 60))
             f.end = f.start.addingTimeInterval(3600)
             f.alarms = Set(cal?.defaultAlarms.timed ?? [])
+            original = f
+            form = f
+            titleFocused = true
+        case .draft(let d, let title, let calendarId):
+            let cal = model.cal.calendar(preferred: calendarId ?? model.me?.prefs?.defaultCalendarId)
+            f.calendarId = cal?.id ?? ""
+            f.title = title
+            f.allDay = d.allDay
+            f.start = instantOf(d.walls.start, nil)
+            f.end = d.allDay ? CalDay.date(d.last) : instantOf(d.walls.end, nil)
+            f.alarms = Set((d.allDay ? cal?.defaultAlarms.allDay : cal?.defaultAlarms.timed) ?? [])
             original = f
             form = f
             titleFocused = true

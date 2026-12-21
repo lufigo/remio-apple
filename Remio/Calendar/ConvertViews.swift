@@ -27,11 +27,11 @@ struct TaskEventsSection: View {
             Button {
                 if let id = model.convertTaskToEvent(task) { open(id) } else { noCalendar = true }
             } label: { Label("Create Event", systemImage: "calendar.badge.plus") }
-        }
-        .alert("No Calendar to Write To", isPresented: $noCalendar) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Create a calendar first, or ask for edit access to a shared one.")
+            .alert("No Calendar to Write To", isPresented: $noCalendar) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Create a calendar first, or ask for edit access to a shared one.")
+            }
         }
     }
 

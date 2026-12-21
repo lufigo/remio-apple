@@ -107,6 +107,11 @@ struct AttachmentsSection: View {
 
     var body: some View {
         Section("Attachments") { rows }
+    }
+
+    /// The pickers, the preview and the alert hang on one row: on the Section every row would get its own copy.
+    private func presentations(_ row: some View) -> some View {
+        row
             .onChange(of: photo) { _, item in addPhoto(item) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item], onCompletion: imported)
             .quickLookPreview($preview)
@@ -120,9 +125,9 @@ struct AttachmentsSection: View {
                 .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteAttachment(a) } }
         }
         #if os(macOS)
-        MacDropZone { importing = true }
+        presentations(MacDropZone { importing = true })
         #else
-        PhotosPicker(selection: $photo, matching: .images) { Label("Add Photo", systemImage: "photo.badge.plus") }
+        presentations(PhotosPicker(selection: $photo, matching: .images) { Label("Add Photo", systemImage: "photo.badge.plus") })
         Button { importing = true } label: { Label("Add File", systemImage: "doc.badge.plus") }
         #endif
     }

@@ -120,7 +120,7 @@ struct BookingTypeEditView: View {
                         Spacer(minLength: 8)
                         Text(hostStatus(status[id])).font(.footnote).foregroundStyle(.secondary)
                         Button { body_.hosts.removeAll { $0 == id } } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Remove \(names[id] ?? "")"))
@@ -135,7 +135,7 @@ struct BookingTypeEditView: View {
                             body_.hosts.append(p.id)
                             query = ""
                         } label: {
-                            Label(p.displayName, systemImage: "plus.circle").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                            Label(p.displayName, systemImage: "plus.circle").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                         }
                     }
                 }

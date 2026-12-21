@@ -13,9 +13,13 @@ struct CalendarView: View {
     @State private var day = CalDay.today()
     @State private var selection: OccRef?
     @State private var newEvent: NewEvent?
+    /// Drawn by dragging and waiting in the Mac's popover.
+    @State private var draft: CalDraft?
     @State private var calendars = false
+    @State private var calendarSheet: CalendarSheet?
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var query = ""
+    @FocusState private var searching: Bool
     /// The Mac's popover of a clicked event (MacKalPopover).
     @State private var popover: OccRef?
     @State private var notice: String?
@@ -24,7 +28,14 @@ struct CalendarView: View {
     @State private var icsFile: IcsFile?
     @State private var dropTargeted = false
 
-    struct NewEvent: Identifiable { let id = UUID(); let day: String; let minute: Int? }
+    struct NewEvent: Identifiable {
+        let id = UUID()
+        let day: String
+        let minute: Int?
+        var draft: CalDraft?
+        var title = ""
+        var calendarId: String?
+    }
 
     private var compact: Bool { sizeClass == .compact }
     /// iPhone has no week view: the day pages instead (IphoneKalDen).
@@ -37,7 +48,8 @@ struct CalendarView: View {
         .overlay(alignment: .bottom) { UndoBar() }
         .overlay(alignment: .top) { noticeView }
         .sheet(item: $newEvent) { n in
-            EventEditView(mode: .new(day: n.day, minute: n.minute, calendarId: nil)).macSheet(width: 480, height: 640)
+            EventEditView(mode: n.draft.map { .draft($0, title: n.title, calendarId: n.calendarId) } ?? .new(day: n.day, minute: n.minute, calendarId: nil))
+                .macSheet(width: 480, height: 640)
         }
         .sheet(item: $icsFile) { f in ImportIcsView(file: f).macSheet(width: 480, height: 560) }
         .fileImporter(isPresented: $picking, allowedContentTypes: IcsFile.types) { result in
@@ -51,6 +63,8 @@ struct CalendarView: View {
             if let p = popover, model.cal.find(id: p.id, rid: p.rid) == nil { popover = nil }
         }
         .onChange(of: model.eventToOpen) { openRequested() }
+        .onChange(of: day) { draft = nil }
+        .onChange(of: tab) { draft = nil }
         .onAppear { openRequested() }
         .focusedSceneValue(\.calActions, actions)
         .focusedSceneValue(\.searchPlace, .calendar)
@@ -85,7 +99,20 @@ struct CalendarView: View {
             openTask: { t in model.module = .tasks; model.taskToOpen = t.id },
             notice: { show($0) },
             selected: selection,
-            popover: $popover)
+            popover: $popover,
+            draft: $draft,
+            create: { d in
+                guard model.cal.defaultCalendar != nil else { show(String(localized: "You can’t change events in this calendar.")); return }
+                #if os(macOS)
+                popover = nil
+                draft = d
+                #else
+                newEvent = NewEvent(day: d.first, minute: d.start, draft: d)
+                #endif
+            },
+            more: { d, title, calendarId in
+                newEvent = NewEvent(day: d.first, minute: d.start, draft: d, title: title, calendarId: calendarId)
+            })
     }
 
     private var actions: CalActions {
@@ -95,7 +122,14 @@ struct CalendarView: View {
             step: { step(by: $0) },
             show: { t in tab = t },
             tab: shownTab,
-            importIcs: { picking = true })
+            importIcs: { picking = true },
+            find: {
+                #if os(macOS)
+                searching = true
+                #else
+                model.search = SearchRequest(place: .calendar)
+                #endif
+            })
     }
 
     /// A short message at the top that goes by itself: a refused move, a file that is not a calendar.
@@ -171,8 +205,9 @@ struct CalendarView: View {
                 .navigationDestination(item: $selection) { EventDetailView(ref: $0) }
                 .sheet(isPresented: $calendars) {
                     NavigationStack {
-                        List { CalendarsList(); InvitationsSection(); SchedulingSection(); TaskLayerSection() }
+                        List { CalendarsList(sheet: $calendarSheet); InvitationsSection(); SchedulingSection(); TaskLayerSection() }
                             .groupedList()
+                            .calendarSheets($calendarSheet)
                             .navigationTitle(Text("Calendars"))
                             .titleMode(.inline)
                             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { calendars = false } } }
@@ -188,11 +223,12 @@ struct CalendarView: View {
         NavigationSplitView(columnVisibility: $columns) {
             List {
                 Section { MiniMonth(day: $day).padding(.vertical, 4) }
-                CalendarsList()
+                CalendarsList(sheet: $calendarSheet)
                 InvitationsSection()
                 SchedulingSection()
                 TaskLayerSection()
             }
+            .calendarSheets($calendarSheet)
             .appSwitcher(title: nil)
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
@@ -213,6 +249,7 @@ struct CalendarView: View {
                 .toolbar { toolbar }
                 #if os(macOS)
                 .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
+                .searchFocused($searching)
                 #endif
                 .inspector(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
                     if let s = selection {
@@ -272,7 +309,7 @@ struct CalendarView: View {
                             .frame(width: 32, height: 32)
                             .background(sel ? (today ? calendarColor : Color.primary) : .clear, in: .circle)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: touchTarget)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -300,13 +337,17 @@ struct CalendarView: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
-            ToolbarItemGroup(placement: .trailingBar) {
-                Button { step(by: -1) } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel(Text("Previous"))
-                Button("Today") { day = CalDay.today() }
-                Button { step(by: 1) } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel(Text("Next"))
+            ToolbarItem(placement: .trailingBar) {
+                ControlGroup {
+                    Button { step(by: -1) } label: { Image(systemName: "chevron.left") }
+                        .accessibilityLabel(Text("Previous"))
+                    Button("Today") { day = CalDay.today() }
+                    Button { step(by: 1) } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel(Text("Next"))
+                }
+                .controlGroupStyle(.navigation)
             }
+            if #available(iOS 26, macOS 26, *) { ToolbarSpacer(.fixed, placement: .trailingBar) }
         } else {
             ToolbarItem(placement: .trailingBar) {
                 Button("Today") { day = CalDay.today() }
@@ -343,6 +384,8 @@ struct CalendarView: View {
     /// A horizontal swipe pages the view; vertical scrolling stays with the grid.
     private func swipe(_ go: @escaping (Int) -> Void) -> some Gesture {
         DragGesture(minimumDistance: 30).onEnded { v in
+            // on the Mac a drag draws an event; the arrows and ⌘← ⌘→ page
+            guard !platformMac else { return }
             guard abs(v.translation.width) > 80, abs(v.translation.width) > abs(v.translation.height) * 2 else { return }
             if reduceMotion { go(v.translation.width < 0 ? 1 : -1) } else {
                 withAnimation(.spring(duration: 0.3, bounce: 0.1)) { go(v.translation.width < 0 ? 1 : -1) }

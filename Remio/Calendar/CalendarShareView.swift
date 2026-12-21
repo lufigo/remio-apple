@@ -219,7 +219,7 @@ struct CalendarShareView: View {
                         Button("Invite") { run { try await model.addCalendarMember(p, role: role, to: c.id); query = ""; await load() } }
                             .buttonStyle(.borderless)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: touchTarget)
                 }
                 if found?.isEmpty == true { Text("No one found").foregroundStyle(.secondary) }
             } else if c.role != .owner {
@@ -246,7 +246,7 @@ struct CalendarShareView: View {
                 .labelsHidden()
                 .fixedSize()
                 Button { run { try await model.removeCalendarMember(m.userId, from: calendarId); await load() } } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Remove \(m.displayName)"))
@@ -254,7 +254,7 @@ struct CalendarShareView: View {
                 Text(roleTitle(CalRole.of(m.role))).foregroundStyle(.secondary)
             }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: touchTarget)
     }
 
     @ViewBuilder private var roleOptions: some View {
