@@ -11,8 +11,8 @@ enum CalAddKind: String, Identifiable {
 /// account. As `CalAdd.svelte` on the web; the new calendar's settings open when it is added.
 struct CalAddView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let kind: CalAddKind
+    var close: () -> Void
     /// The calendar added, for its settings.
     var added: (String) -> Void = { _ in }
 
@@ -32,8 +32,7 @@ struct CalAddView: View {
     @State private var chosen: Set<String> = []
 
     var body: some View {
-        NavigationStack {
-            Form {
+        Form {
                 switch kind {
                 case .subscription: subscription
                 case .holidays: holidays
@@ -44,15 +43,14 @@ struct CalAddView: View {
                         .accessibilityAddTraits(.isStaticText)
                 }
             }
-            .groupedList()
-            .navigationTitle(title)
-            .titleMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
-                ToolbarItem(placement: .confirmationAction) { confirm }
-            }
-            .interactiveDismissDisabled(busy)
+        .formStyle(.grouped)
+        .navigationTitle(title)
+        .titleMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close).disabled(busy) }
+            ToolbarItem(placement: .confirmationAction) { confirm }
         }
+        .interactiveDismissDisabled(busy)
         .task { await load() }
         .onChange(of: error) { _, e in if let e { AccessibilityNotification.Announcement(e).post() } }
     }
@@ -267,7 +265,7 @@ struct CalAddView: View {
     }
 
     private func finish(_ id: String) {
-        dismiss()
+        close()
         added(id)
     }
 }

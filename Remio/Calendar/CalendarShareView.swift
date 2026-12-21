@@ -6,7 +6,14 @@ import SwiftUI
 struct CalendarShareView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let calendarId: String
+
+    /// The parts of the window (A2MacNastaveni, A2MacSdileni, A2MacZdroj).
+    private enum Part: Hashable { case general, sharing, source }
+    @State private var part = Part.general
+    @State private var name = ""
+    @State private var color = ""
 
     @State private var members: [CalMember]?
     @State private var feed: IcsFeed?
@@ -31,39 +38,75 @@ struct CalendarShareView: View {
     private var owner: Bool { c?.role == .owner }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let c { form(c) } else {
-                    ContentUnavailableView("Calendar Not Found", systemImage: "calendar.badge.exclamationmark")
+        Group {
+            if sizeClass != .compact, let c {
+                HStack(spacing: 0) {
+                    SideNav(items: parts(c), selected: $part) {
+                        HStack(spacing: 8) { CalDot(color: c.tint, size: 10); Text(c.name).font(.headline).lineLimit(1) }
+                            .padding(8)
+                    }
+                    Divider()
+                    NavigationStack { page(c) }
+                }
+                .macSheet(width: 660, height: 520)
+            } else {
+                NavigationStack {
+                    if let c { page(c) } else {
+                        ContentUnavailableView("Calendar Not Found", systemImage: "calendar.badge.exclamationmark")
+                    }
                 }
             }
-            .navigationTitle(Text(owner ? "Sharing and Settings" : "Calendar Settings"))
-            .titleMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .onAppear { name = c?.name ?? ""; color = c?.color ?? "" }
+        .onDisappear(perform: saveLook)
         .task { await load() }
         .task(id: query) { await find() }
         .task(id: sourceKey) { await loadSource() }
         .onChange(of: model.cal.calMap[calendarId] == nil) { if $1 { dismiss() } } // deleted, or left
     }
 
-    private func form(_ c: CalendarT) -> some View {
-        Form {
-            Section {
-                HStack(spacing: 10) {
-                    CalDot(color: c.tint, size: 12)
-                    Text(c.name).font(.headline)
+    private func parts(_ c: CalendarT) -> [(item: Part, title: LocalizedStringKey, symbol: String)] {
+        var p: [(Part, LocalizedStringKey, String)] = [(.general, "General", "gearshape"), (.sharing, "Sharing", "person.2")]
+        if c.kind != "local" { p.append((.source, "Source", "server.rack")) }
+        return p
+    }
+
+    /// Name and colour, the owner's to change, saved when the window closes.
+    private func saveLook() {
+        guard owner, let c, !name.trimmingCharacters(in: .whitespaces).isEmpty, name != c.name || color != c.color else { return }
+        model.updateCalendar(c, name: name, color: color)
+    }
+
+    /// One part where the column picks it, all of them in one list on the iPhone.
+    private func page(_ c: CalendarT) -> some View {
+        let all = sizeClass == .compact
+        return Form {
+            if all || part == .general {
+                if owner {
+                    Section {
+                        TextField("Name", text: $name)
+                        CalColorPicker(color: $color)
+                    }
                 }
+                mine(c)
             }
-            if c.kind != "local" { source(c) }
-            membersSection(c)
-            mine(c)
-            if owner, let feed, feed.available { ics(feed) }
+            if (all || part == .source) && c.kind != "local" { source(c) }
+            if all || part == .sharing {
+                membersSection(c)
+                if owner, let feed, feed.available { ics(feed) }
+            }
+            if (all || part == .general) && owner {
+                // to the trash with Undo, no question first (D-042)
+                Section { Button("Delete Calendar", systemImage: "trash", role: .destructive) { model.deleteCalendar(c) } }
+            }
             if let error {
                 Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
         }
-        .groupedList()
+        .formStyle(.grouped)
+        .navigationTitle(Text(all ? (owner ? "Sharing and Settings" : "Calendar Settings") : parts(c).first { $0.item == part }?.title ?? "General"))
+        .titleMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         .confirmationDialog(Text("Leave “\(c.name)”?"), isPresented: $askLeave, titleVisibility: .visible) {
             Button("Leave Calendar", role: .destructive) { run { try await model.removeCalendarMember(model.userId ?? "", from: c.id) } }
             Button("Cancel", role: .cancel) {}

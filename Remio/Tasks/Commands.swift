@@ -75,7 +75,7 @@ struct RemioCommands: Commands {
             #endif
             if let cal {
                 // Day, Week, Month and Agenda as in Apple Calendar (D-094)
-                ForEach(Array([CalTab.day, .week, .month, .agenda].enumerated()), id: \.element) { i, tab in
+                ForEach(Array([CalTab.day, .week, .month, .agenda, .year].enumerated()), id: \.element) { i, tab in
                     Toggle(isOn: Binding(get: { cal.tab == tab }, set: { _ in cal.show(tab) })) { Text(tab.title) }
                         .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
                 }

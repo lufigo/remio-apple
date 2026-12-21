@@ -16,12 +16,16 @@ struct CalendarView: View {
     /// Drawn by dragging and waiting in the Mac's popover.
     @State private var draft: CalDraft?
     @State private var calendars = false
+    @State private var page = CalPage.calendar
     @State private var calendarSheet: CalendarSheet?
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var query = ""
     @FocusState private var searching: Bool
     /// The Mac's popover of a clicked event (MacKalPopover).
     @State private var popover: OccRef?
+    /// Being edited: in the inspector on the Mac, in a sheet on the iPad.
+    @State private var editing: OccRef?
+    @State private var editSheet: Occ?
     @State private var notice: String?
     @State private var noticeTask: Task<Void, Never>?
     @State private var picking = false
@@ -38,8 +42,7 @@ struct CalendarView: View {
     }
 
     private var compact: Bool { sizeClass == .compact }
-    /// iPhone has no week view: the day pages instead (IphoneKalDen).
-    private var shownTab: CalTab { compact && tab == .week ? .day : tab }
+    private var shownTab: CalTab { tab }
 
     var body: some View {
         Group {
@@ -51,6 +54,8 @@ struct CalendarView: View {
             EventEditView(mode: n.draft.map { .draft($0, title: n.title, calendarId: n.calendarId) } ?? .new(day: n.day, minute: n.minute, calendarId: nil))
                 .macSheet(width: 480, height: 640)
         }
+        .sheet(item: $editSheet) { o in EventEditView(mode: .edit(o)) }
+        .onChange(of: selection) { if editing != selection { editing = nil } }
         .sheet(item: $icsFile) { f in ImportIcsView(file: f).macSheet(width: 480, height: 560) }
         .fileImporter(isPresented: $picking, allowedContentTypes: IcsFile.types) { result in
             guard case .success(let url) = result else { return }
@@ -89,13 +94,14 @@ struct CalendarView: View {
     private var handlers: CalHandlers {
         CalHandlers(
             pick: { o in
-                #if os(macOS)
-                popover = OccRef(o)
-                #else
-                selection = OccRef(o)
-                #endif
+                // an invitation is answered in the full detail; on the iPhone there is only that
+                if compact || (!platformMac && o.invite != nil) { selection = OccRef(o) } else { popover = OccRef(o) }
             },
-            details: { o in popover = nil; selection = OccRef(o) },
+            details: { o in popover = nil; editing = nil; selection = OccRef(o) },
+            edit: { o in
+                popover = nil
+                if platformMac { selection = OccRef(o); editing = OccRef(o) } else { editSheet = o }
+            },
             openTask: { t in model.module = .tasks; model.taskToOpen = t.id },
             notice: { show($0) },
             selected: selection,
@@ -166,6 +172,7 @@ struct CalendarView: View {
         }
         model.eventToOpen = nil
         query = ""
+        page = .calendar
         calendars = false
         var o = target.rid == nil ? nil : model.cal.find(id: target.id, rid: target.rid)
         if o == nil {
@@ -192,7 +199,7 @@ struct CalendarView: View {
             searchOr(content)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Picker("View", selection: $tab) {
-                        ForEach([CalTab.agenda, .day, .month]) { Text($0.title).tag($0) }
+                        ForEach(CalTab.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal).padding(.vertical, 8)
@@ -222,16 +229,28 @@ struct CalendarView: View {
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             List {
-                Section { MiniMonth(day: $day).padding(.vertical, 4) }
+                CalPageRows(page: $page)
+                Section { MiniMonth(day: Binding(get: { day }, set: { day = $0; page = .calendar })).padding(.vertical, 4) }
                 CalendarsList(sheet: $calendarSheet)
                 InvitationsSection()
-                SchedulingSection()
                 TaskLayerSection()
             }
             .calendarSheets($calendarSheet)
             .appSwitcher(title: nil)
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
+            switch page {
+            case .calendar: calendarDetail
+            case .bookings:
+                NavigationStack {
+                    BookingsView { id in page = .calendar; model.eventToOpen = EventTarget(id: id, rid: nil) }
+                }
+            case .freeTime: NavigationStack { FreeTimeView() }
+            }
+        }
+    }
+
+    private var calendarDetail: some View {
             searchOr(content)
                 .dropDestination(for: URL.self) { urls, _ in
                     guard let url = urls.first(where: { $0.pathExtension.lowercased() == "ics" }) else { return false }
@@ -253,11 +272,17 @@ struct CalendarView: View {
                 #endif
                 .inspector(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
                     if let s = selection {
-                        NavigationStack { EventDetailView(ref: s) { selection = nil } }
-                            .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+                        NavigationStack {
+                            if editing == s, let o = model.cal.find(id: s.id, rid: s.rid) {
+                                EventEditView(mode: .edit(o)) { editing = nil }
+                            } else {
+                                EventDetailView(ref: s) { selection = nil }
+                            }
+                        }
+                        .id(editing)
+                        .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
                     }
                 }
-        }
     }
 
     // MARK: shared
@@ -269,16 +294,16 @@ struct CalendarView: View {
         } else {
             switch shownTab {
             case .agenda:
-                CalAgendaView(day: day, selection: $selection, handlers: handlers)
+                CalAgendaView(day: day, handlers: handlers)
             case .day:
                 VStack(spacing: 0) {
                     if compact { weekStrip }
-                    TimeGridView(days: [day], handlers: handlers, onNew: { newEvent = NewEvent(day: $0, minute: $1) })
+                    TimeGridView(days: [day], handlers: handlers, onNew: { newEvent = NewEvent(day: $0, minute: $1) }, compact: compact)
                         .gesture(swipe { step(by: $0) })
                 }
             case .week:
                 TimeGridView(days: CalDay.week(day), handlers: handlers, onNew: { newEvent = NewEvent(day: $0, minute: $1) },
-                             onDay: { day = $0; tab = .day })
+                             onDay: { day = $0; tab = .day }, compact: compact)
                     .gesture(swipe { step(by: $0) })
             case .month:
                 MonthGridView(month: day, handlers: handlers, onDay: { d in
@@ -286,6 +311,9 @@ struct CalendarView: View {
                     if compact { tab = .day }
                 }, compact: compact)
                 .gesture(swipe { step(by: $0) })
+            case .year:
+                YearGridView(year: day, compact: compact, onMonth: { day = $0; tab = .month }, onDay: { day = $0; tab = .day })
+                    .gesture(swipe { step(by: $0) })
             }
         }
     }
@@ -333,6 +361,7 @@ struct CalendarView: View {
         case .agenda, .month: CalFormat.month(day)
         case .day: compact ? CalFormat.month(day) : CalFormat.dayHeader(day)
         case .week: CalFormat.month(CalDay.week(day)[0])
+        case .year: CalFormat.year(day)
         }
     }
 
@@ -357,22 +386,25 @@ struct CalendarView: View {
             }
             if #available(iOS 26, macOS 26, *) { ToolbarSpacer(.fixed, placement: .trailingBar) }
         } else {
-            ToolbarItem(placement: .trailingBar) {
+            // iPhone: Today, the calendars and search along the bottom (A2IphoneDen)
+            ToolbarItem(placement: .bottom) {
                 Button("Today") { day = CalDay.today() }
             }
-            ToolbarItem(placement: .trailingBar) {
+            if #available(iOS 26, macOS 26, *) { ToolbarSpacer(.flexible, placement: .bottom) }
+            ToolbarItem(placement: .bottom) {
                 Button { calendars = true } label: { Image(systemName: "calendar") }.accessibilityLabel(Text("Calendars"))
             }
+            if #available(iOS 26, macOS 26, *) { ToolbarSpacer(.flexible, placement: .bottom) }
         }
         #if os(iOS)
-        ToolbarItem(placement: .trailingBar) { SearchButton(place: .calendar) }
+        ToolbarItem(placement: compact ? .bottom : .trailingBar) { SearchButton(place: .calendar) }
         #endif
         ToolbarItem(placement: .trailingBar) {
             Button { newEvent = NewEvent(day: day, minute: nil) } label: { Image(systemName: "plus") }
                 .accessibilityLabel(Text("New Event"))
                 .disabled(model.cal.defaultCalendar == nil)
         }
-        ToolbarItem(placement: .trailingBar) {
+        ToolbarItem(placement: compact ? .secondaryAction : .trailingBar) {
             Menu {
                 Button("Import a .ics File…", systemImage: "square.and.arrow.down") { picking = true }
             } label: { Image(systemName: "ellipsis.circle") }
@@ -386,6 +418,7 @@ struct CalendarView: View {
         case .agenda, .day: day = addDays(day, n)
         case .week: day = addDays(day, 7 * n)
         case .month: day = CalDay.addMonths(day, n)
+        case .year: day = CalDay.addMonths(day, 12 * n)
         }
     }
 

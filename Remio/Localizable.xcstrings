@@ -11179,6 +11179,256 @@
           }
         }
       }
+    },
+    "%@ is waiting for your answer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ čeká na potvrzení"
+          }
+        }
+      }
+    },
+    "An empty calendar in remio" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prázdný kalendář v remiu"
+          }
+        }
+      }
+    },
+    "Attendees · %lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účastníci · %lld"
+          }
+        }
+      }
+    },
+    "By country" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podle země"
+          }
+        }
+      }
+    },
+    "Choose File…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybrat soubor…"
+          }
+        }
+      }
+    },
+    "Choose a file, then the calendar its events go to." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyber soubor a potom kalendář, do kterého události patří."
+          }
+        }
+      }
+    },
+    "Drag the ends or the middle of a bar. Time zone: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tažením posuneš začátek, konec i celý úsek. Časové pásmo: %@"
+          }
+        }
+      }
+    },
+    "From a File" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze souboru"
+          }
+        }
+      }
+    },
+    "From an Address" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z adresy"
+          }
+        }
+      }
+    },
+    "Import .ics" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import .ics"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit"
+          }
+        }
+      }
+    },
+    "Maps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapy"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vypnuto"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapnuto"
+          }
+        }
+      }
+    },
+    "Sharing" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílení"
+          }
+        }
+      }
+    },
+    "Subscribe to .ics, read-only" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odběr .ics, jen ke čtení"
+          }
+        }
+      }
+    },
+    "The profile sets up Calendar and Reminders on this Mac, password included. Then install it in System Settings › General › Device Management." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil nastaví Kalendář a Připomínky na tomto Macu včetně hesla. Potom ho nainstaluj v Nastavení systému › Obecné › Správa zařízení."
+          }
+        }
+      }
+    },
+    "Today · %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dnes · %@"
+          }
+        }
+      }
+    },
+    "Tomorrow · %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zítra · %@"
+          }
+        }
+      }
+    },
+    "Video Call" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videohovor"
+          }
+        }
+      }
+    },
+    "Year" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rok"
+          }
+        }
+      }
+    },
+    "e.g. Sport" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Např. Sport"
+          }
+        }
+      }
+    },
+    "free" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volno"
+          }
+        }
+      }
+    },
+    "iCloud, Nextcloud, Fastmail" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud, Nextcloud, Fastmail"
+          }
+        }
+      }
+    },
+    "shared" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sdílený"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -8,6 +8,8 @@ struct BookingTypeEditView: View {
     @Environment(\.dismiss) private var dismiss
     let type: BookingType?
     let hostsMax: Int
+    /// Set in the panel beside the page: Cancel and Save stand in a bar of the panel and close it.
+    var onClose: (() -> Void)?
     @State private var body_ = BookingTypeBody(title: "", calendarId: "")
     @State private var original: BookingTypeBody?
     @State private var current: BookingType?
@@ -76,12 +78,26 @@ struct BookingTypeEditView: View {
             .navigationTitle(type == nil ? Text("New Meeting Type") : Text("Meeting Type"))
             .titleMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if dirty { confirmDiscard = true } else { dismiss() } } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!valid || busy) }
+                if onClose == nil {
+                    ToolbarItem(placement: .cancellationAction) { cancelButton }
+                    ToolbarItem(placement: .confirmationAction) { saveButton }
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if onClose != nil {
+                    HStack {
+                        Text(type == nil ? "New Meeting Type" : "Meeting Type").font(.headline).lineLimit(1)
+                        Spacer()
+                        cancelButton
+                        saveButton.buttonStyle(.borderedProminent)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.bar)
+                }
             }
             .interactiveDismissDisabled(dirty)
             .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Discard Changes", role: .destructive) { close() }
                 Button("Keep Editing", role: .cancel) {}
             }
             .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -101,6 +117,10 @@ struct BookingTypeEditView: View {
             .onAppear(perform: start)
         }
     }
+
+    private var cancelButton: some View { Button("Cancel") { if dirty { confirmDiscard = true } else { close() } } }
+    private var saveButton: some View { Button("Save", action: save).disabled(!valid || busy) }
+    private func close() { if let onClose { onClose() } else { dismiss() } }
 
     // MARK: sections
 
@@ -297,7 +317,7 @@ struct BookingTypeEditView: View {
         Task {
             do throws(APIError) {
                 _ = try await model.saveBookingType(id: current?.id, b)
-                dismiss()
+                close()
             } catch { self.error = bookingError(error) }
             busy = false
         }
@@ -313,7 +333,7 @@ struct BookingTypeEditView: View {
     private func delete() {
         guard let id = current?.id else { return }
         Task {
-            do throws(APIError) { try await model.deleteBookingType(id); dismiss() } catch { self.error = bookingError(error) }
+            do throws(APIError) { try await model.deleteBookingType(id); close() } catch { self.error = bookingError(error) }
         }
     }
 }
@@ -340,17 +360,19 @@ struct WeekHoursEditor: View {
             let key = String(d)
             let on = !(hours[key] ?? []).isEmpty
             VStack(alignment: .leading, spacing: 4) {
-                Toggle(dayName(d), isOn: Binding(get: { on }, set: { hours[key] = $0 ? [["09:00", "17:00"]] : nil }))
-                if on, let r = hours[key]?.first, r.count == 2 {
-                    HStack {
+                HStack(spacing: 6) {
+                    Text(verbatim: dayName(d)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if on {
                         DatePicker("From", selection: time(key, 0), displayedComponents: .hourAndMinute).labelsHidden()
-                        Text(verbatim: "–").foregroundStyle(.secondary)
                         DatePicker("To", selection: time(key, 1), displayedComponents: .hourAndMinute).labelsHidden()
-                        Spacer(minLength: 0)
                         if (hours[key]?.count ?? 0) > 1 { Text("+\((hours[key]?.count ?? 1) - 1)").font(.footnote).foregroundStyle(.secondary) }
+                    } else {
+                        Text("free").foregroundStyle(.secondary)
                     }
-                    if r[0] >= r[1] { Text("The end must be after the start.").font(.footnote).foregroundStyle(.red) }
+                    Toggle(dayName(d), isOn: Binding(get: { on }, set: { hours[key] = $0 ? [["09:00", "17:00"]] : nil })).labelsHidden()
                 }
+                if on, let r = hours[key]?.first, r.count == 2, r[0] >= r[1] { Text("The end must be after the start.").font(.footnote).foregroundStyle(.red) }
             }
         }
     }
@@ -378,55 +400,78 @@ struct FreeTimeView: View {
     @State private var saving: Task<Void, Never>?
 
     var body: some View {
-        Form {
-            if let error { Section { Text(error).foregroundStyle(.red) } }
-            if let a {
-                Section {
-                    Toggle("Count My Free Time", isOn: bind(\.enabled))
-                } footer: {
-                    Text("Booking pages offer only times when you are free, and people on this server can find a time with you.")
-                }
-                Section {
-                    ForEach(model.cal.calendars.filter { $0.kind != "holidays" }) { c in
-                        Toggle(isOn: Binding(get: { a.calendarIds.contains(c.id) }, set: { on in
-                            var ids = a.calendarIds.filter { $0 != c.id }
-                            if on { ids.append(c.id) }
-                            update { $0.calendarIds = ids }
-                        })) {
-                            Label { Text(c.name) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.tint) }
+        GeometryReader { geo in
+            Group {
+                if geo.size.width >= 760, let a {
+                    // settings beside the week on a time line (A2MacVolnyCas)
+                    HStack(alignment: .top, spacing: 0) {
+                        Form { settings(a) }.formStyle(.grouped).frame(width: 340)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Working Hours").font(.headline)
+                                WorkHoursTimeline(hours: Binding(get: { self.a?.hours ?? [:] }, set: { h in update { $0.hours = h } })).pageCard()
+                                Text("Drag the ends or the middle of a bar. Time zone: \(a.timezone ?? TimeZone.current.identifier)")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .padding(16)
                         }
                     }
-                } header: {
-                    Text("Calendars That Make Me Busy")
-                }
-                Section {
-                    Picker("Who Sees When I Am Busy", selection: bind(\.visibility)) {
-                        Text("Nobody").tag("nobody")
-                        Text("People on This Server").tag("instance")
+                } else {
+                    Form {
+                        if let a {
+                            settings(a)
+                            Section {
+                                WeekHoursEditor(hours: Binding(get: { a.hours }, set: { h in update { $0.hours = h } }))
+                            } header: {
+                                Text("Working Hours")
+                            } footer: {
+                                Text("Time zone: \(a.timezone ?? TimeZone.current.identifier)")
+                            }
+                        } else if error == nil {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else if let error {
+                            Section { Text(error).foregroundStyle(.red) }
+                        }
                     }
-                    #if os(iOS)
-                    .pickerStyle(.inline)
-                    #endif
-                    .disabled(!a.enabled || !a.freeBusyAllowed)
-                } footer: {
-                    if !a.freeBusyAllowed { Text("The admin does not allow sharing busy time on this server.") }
-                    else { Text("They see only busy or free, never the events.") }
+                    .formStyle(.grouped)
                 }
-                Section {
-                    WeekHoursEditor(hours: Binding(get: { a.hours }, set: { h in update { $0.hours = h } }))
-                } header: {
-                    Text("Working Hours")
-                } footer: {
-                    Text("Time zone: \(a.timezone ?? TimeZone.current.identifier)")
-                }
-            } else if error == nil {
-                ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .formStyle(.grouped)
         .navigationTitle("Free Time")
         .titleMode(.inline)
         .task { await load() }
+    }
+
+    @ViewBuilder private func settings(_ a: Availability) -> some View {
+        if let error { Section { Text(error).foregroundStyle(.red) } }
+        Section {
+            Toggle("Count My Free Time", isOn: bind(\.enabled))
+        } footer: {
+            Text("Booking pages offer only times when you are free, and people on this server can find a time with you.")
+        }
+        Section {
+            ForEach(model.cal.calendars.filter { $0.kind != "holidays" }) { c in
+                Toggle(isOn: Binding(get: { a.calendarIds.contains(c.id) }, set: { on in
+                    var ids = a.calendarIds.filter { $0 != c.id }
+                    if on { ids.append(c.id) }
+                    update { $0.calendarIds = ids }
+                })) {
+                    Label { Text(c.name) } icon: { Image(systemName: "circle.fill").foregroundStyle(c.tint) }
+                }
+            }
+        } header: {
+            Text("Calendars That Make Me Busy")
+        }
+        Section {
+            Picker("Who Sees When I Am Busy", selection: bind(\.visibility)) {
+                Text("Nobody").tag("nobody")
+                Text("People on This Server").tag("instance")
+            }
+            .disabled(!a.enabled || !a.freeBusyAllowed)
+        } footer: {
+            if !a.freeBusyAllowed { Text("The admin does not allow sharing busy time on this server.") }
+            else { Text("They see only busy or free, never the events.") }
+        }
     }
 
     private func bind<T>(_ k: WritableKeyPath<Availability, T>) -> Binding<T> {
