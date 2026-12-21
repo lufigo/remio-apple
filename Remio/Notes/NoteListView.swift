@@ -14,6 +14,7 @@ struct NoteListView: View {
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
+    @Environment(AppModel.self) private var model
     @State private var query = ""
     @FocusState private var searchFocused: Bool
 
@@ -84,13 +85,16 @@ struct NoteListView: View {
                 .ignoresSafeArea(.container, edges: .top)
             }
         }
-        #else
-        // always shown, as in the design (IphonePoznamky, IpadPoznamky)
-        .searchable(text: $query, placement: .alwaysShown, prompt: Text("Search notes and tasks"))
-        .searchFocused($searchFocused)
         #endif
         // ⌘F (Search in the menu) while the notes module is on screen
-        .focusedSceneValue(\.notesSearch) { searchFocused = true }
+        .focusedSceneValue(\.notesSearch) {
+            #if os(macOS)
+            searchFocused = true
+            #else
+            model.search = SearchRequest(place: scopeCollection.map { .collection($0) }, narrowed: true)
+            #endif
+        }
+        .focusedSceneValue(\.searchPlace, scopeCollection.map { .collection($0) })
         .focusedSceneValue(\.newNote, newNotePlace.map { p in { actions.newNote(p.collection, p.parent) } })
         .navigationTitle(Text(verbatim: title))
     }
@@ -158,6 +162,9 @@ struct NoteListView: View {
         .titleMode(.large)
         .modifier(NoteCountSubtitle(count: items.count, show: sizeClass != .compact))
         .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .trailingBar) { SearchButton(place: scopeCollection.map { .collection($0) }) }
+            #endif
             // iPad: the pencil next to the title (IpadPoznamky); iPhone: "…" at the top, the pencil at the bottom (IphonePoznamky).
             if sizeClass == .compact {
                 if hasMenu {

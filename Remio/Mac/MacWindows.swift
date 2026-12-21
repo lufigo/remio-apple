@@ -42,6 +42,7 @@ extension FocusedValues {
 /// quick entry, Tasks and Notes, and Format for notes.
 struct MacCommands: Commands {
     let model: AppModel
+    @FocusedValue(\.searchPlace) private var searchPlace
     @FocusedValue(\.selectedNote) private var selectedNote
     @FocusedValue(\.noteMenu) private var noteMenu
     @FocusedValue(\.noteHistory) private var noteHistory
@@ -71,7 +72,7 @@ struct MacCommands: Commands {
             Button("Quick Entry…") { QuickEntry.shared.show() }
         }
         CommandGroup(before: .sidebar) {
-            Button("Search Everywhere") { SearchEverywhere.shared.show(openWindow: openWindow) }
+            Button("Search Everywhere") { SearchEverywhere.shared.show(openWindow: openWindow, place: searchPlace) }
                 .keyboardShortcut("k")
                 .disabled(!model.phase.isSignedIn)
             Divider()

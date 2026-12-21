@@ -120,7 +120,6 @@ struct NotesView: View {
         // The selected note's document stays open while it is selected and this module is on screen.
         .onChange(of: selectedNote, initial: true) {
             store.show(selectedNote, viewer: viewer)
-            if let selectedNote { model.opened(.note(selectedNote)) }
             if selectedNote == nil { info = nil } // another note: the open panel follows it (NoteDetailView)
             if freshNote != selectedNote, pendingNote != freshNote { freshNote = nil }
         }
@@ -392,6 +391,15 @@ struct NotesSidebar: View {
 
     private var compact: Bool { sizeClass == .compact }
 
+    /// The collection last shown, when there is one.
+    private var searchPlace: SearchPlace? {
+        switch destination {
+        case .scope(.collection(let c))?: .collection(c)
+        case .scope(.folder(let f))?: (store.tree?.node(f)?.collectionId).map { .collection($0) }
+        default: nil
+        }
+    }
+
     var body: some View {
         List(selection: $destination) {
             if let tree = store.tree {
@@ -462,6 +470,9 @@ struct NotesSidebar: View {
         }
         #else
         .toolbar {
+            if compact {
+                ToolbarItem(placement: .trailingBar) { SearchButton(place: searchPlace) }
+            }
             ToolbarItem(placement: .trailingBar) { newFolderMenu }
             if compact, let place = defaultNotePlace(store.tree) {
                 ToolbarItemGroup(placement: .bottom) {

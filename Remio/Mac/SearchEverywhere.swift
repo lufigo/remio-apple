@@ -17,7 +17,7 @@ final class SearchEverywhere {
     /// Bumped on every show: the view clears its query and plays its entrance.
     private let session = SearchSession()
 
-    func show(openWindow: OpenWindowAction) {
+    func show(openWindow: OpenWindowAction, place: SearchPlace? = nil) {
         guard let model else { return }
         if let panel, panel.isVisible { close(); return } // ⌘K again closes it
         self.openWindow = openWindow
@@ -32,6 +32,7 @@ final class SearchEverywhere {
         }
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
+        session.request = SearchRequest(place: place)
         session.count += 1 // after the panel is key, so the field can take the keyboard
         NSAnimationContext.runAnimationGroup { c in
             c.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.1 : 0.15
@@ -75,8 +76,7 @@ final class SearchEverywhere {
                     case .list(let id): open(value: WindowPlace(destination: .list(id)))
                     }
                 }
-            },
-            quickEntry: { SearchEverywhere.shared.close(); QuickEntry.shared.show() })
+            })
         p.contentView = NSHostingView(rootView: SearchEverywhereView(session: session, host: host).environment(model))
         resign = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: p, queue: .main) { _ in
             MainActor.assumeIsolated { SearchEverywhere.shared.close() } // a click outside closes it
@@ -84,16 +84,18 @@ final class SearchEverywhere {
         return p
     }
 }
-/// The search panel takes its keys before the text field (arrows) and the menu bar (⌘1 to ⌘3, ⌘Return), which
+/// The search panel takes its keys before the text field (arrows) and the menu bar (⌘Return), which
 /// would otherwise act on the window under it.
 final class SearchPanel: NSPanel {
     var session: SearchSession?
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { SearchEverywhere.shared.close() }
+    override func cancelOperation(_ sender: Any?) {
+        if session?.key?(.escape) != true { SearchEverywhere.shared.close() }
+    }
 
     private var monitor: Any?
 
-    // A local monitor sees a key before the menu bar does (it would take ⌘1 to ⌘3 and ⌘Return for the window
+    // A local monitor sees a key before the menu bar does (it would take ⌘Return for the window
     // under the panel) and before the field editor (arrows).
     override func becomeKey() {
         super.becomeKey()
@@ -116,11 +118,11 @@ final class SearchPanel: NSPanel {
         case (125, []): return .down
         case (126, []): return .up
         case (36, .command), (76, .command): return .openNew
-        default: break
+        case (53, []): return .escape // first clears the query, then closes
+        case (48, []): return .scope // Tab, as on the web
+        case (51, []): return .delete // removes the selected recent search while the field is empty
+        default: return nil
         }
-        // key codes, not characters: on a Czech or French keyboard the number row types letters
-        if mods == .command, let n = [18: 0, 19: 1, 20: 2][Int(event.keyCode)] { return .scope(n) }
-        return nil
     }
 }
 #endif

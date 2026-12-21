@@ -14,7 +14,6 @@ struct MainView: View {
     @State private var pendingTask: String?
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var query = ""
-    @State private var searchHit: String?
     @State private var newList = false
     @State private var addRequest = 0
     /// Task › Share List… (the sidebar and the list have their own sheets).
@@ -42,8 +41,8 @@ struct MainView: View {
         // a task found from the notes module: its list, then the task
         .onChange(of: model.taskToOpen) { openRequested() }
         .onChange(of: model.placeToOpen) { openRequested() }
-        .onChange(of: selectedTask) { if let id = selectedTask { model.opened(.task(id)) } }
-        .onChange(of: destination) { if case .list(let id) = destination { model.opened(.list(id)) } }
+        // a task just created from the search arrives a moment later
+        .onChange(of: model.library.tasks.count) { openRequested() }
         // A deleted task (here or by sync) clears the selection, so the collapsed iPhone stack pops back to the list.
         .onChange(of: model.library.tasks.map(\.id)) { _, ids in
             if let id = selectedTask, !ids.contains(id) { selectedTask = nil }
@@ -55,6 +54,7 @@ struct MainView: View {
         }
         .overlay(alignment: .bottom) { UndoBar() }
         .focusedSceneValue(\.remioActions, actions)
+        .focusedSceneValue(\.searchPlace, searchPlace)
         .sheet(item: $sharingList) { ShareListView(list: $0) }
     }
 
@@ -99,24 +99,8 @@ struct MainView: View {
     }
 
     private var sidebarColumn: some View {
-        Group {
-            // The collapsed iPhone stack shows only this column, so results replace the home screen there.
-            if searching && sizeClass == .compact {
-                // A selection in the first column does not push the detail, so the hit is pushed here.
-                SearchResultsView(query: query, selection: $searchHit)
-                    .navigationDestination(item: $searchHit) { id in
-                        if let task = model.library.tasks.first(where: { $0.id == id }) { TaskDetailView(task: task) }
-                    }
-            } else {
-                SidebarView(me: me, destination: $destination, newList: $newList)
-            }
-        }
-        #if os(iOS)
-        // the Mac has the field at the top of the list instead, so the sidebar starts with the switcher (MacUkoly)
-        .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
-        .searchFocused($searchFocused)
-        #endif
-        .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
+        SidebarView(me: me, destination: $destination, newList: $newList)
+            .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
     }
 
     @ViewBuilder private var contentColumn: some View {
@@ -150,13 +134,17 @@ struct MainView: View {
             destination = place
             return
         }
-        guard let id = model.taskToOpen else { return }
+        guard let id = model.taskToOpen, let hit = model.library.task(id) else { return }
         model.taskToOpen = nil
-        guard let hit = model.library.task(id) else { return }
         let task = hit.parentId.flatMap { model.library.task($0) } ?? hit
         query = ""
         let place = Destination.list(task.listId)
         if destination == place { selectedTask = task.id } else { pendingTask = task.id; destination = place }
+    }
+
+    /// The list on screen, for the narrowed scope of the search.
+    private var searchPlace: SearchPlace? {
+        if case .list(let id) = destination { .list(id) } else { nil }
     }
 
     /// The menu bar and keyboard shortcuts (RemioCommands).
@@ -164,7 +152,13 @@ struct MainView: View {
         let task = selectedTask.flatMap { model.library.task($0) }
         var a = RemioActions(
             newList: { newList = true },
-            search: { searchFocused = true },
+            search: {
+                #if os(macOS)
+                searchFocused = true // ⌘F: the field of the list
+                #else
+                model.search = SearchRequest(place: searchPlace, narrowed: true)
+                #endif
+            },
             sync: { model.syncNow() },
             show: { destination = .smart($0) })
         if destination != nil && destination != .trash && !searching { a.newTask = { addRequest += 1 } }
@@ -255,6 +249,11 @@ struct SidebarView: View {
     @Environment(\.openWindow) private var openWindow
     #endif
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sidebarSizeClass
+    private var typeCompact: Bool { sidebarSizeClass == .compact }
+    #endif
+
     private var syncStatus: some View {
         SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.caption)
     }
@@ -335,6 +334,10 @@ struct SidebarView: View {
         }
         #else
         .toolbar {
+            // on iPad the list column carries the magnifier, it stays on screen when the sidebar is hidden
+            if typeCompact {
+                ToolbarItem(placement: .trailingBar) { SearchButton() }
+            }
             ToolbarItem(placement: .trailingBar) {
                 Button { account = true } label: {
                     Label("Account", systemImage: "person.crop.circle")

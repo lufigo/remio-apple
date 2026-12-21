@@ -93,12 +93,12 @@ struct RootView: View {
                 }
             }
             #if os(iOS)
-            // Search Everywhere, ⌘K (MacHledaniVse on iPad): a form sheet over either module
-            .focusedSceneValue(\.searchEverywhere, { model.searchShown = true })
-            .sheet(isPresented: Bindable(model).searchShown) {
-                SearchEverywhereView(session: SearchSession(), host: SearchHost(
-                    close: { model.searchShown = false },
-                    returnToWindow: { model.searchShown = false }))
+            // Search Everywhere, ⌘K and the search button of the screens: a form sheet over any module
+            .focusedSceneValue(\.searchEverywhere, { model.search = SearchRequest(place: $0) })
+            .sheet(item: Bindable(model).search) { request in
+                SearchEverywhereView(session: SearchSession(request), host: SearchHost(
+                    close: { model.search = nil },
+                    returnToWindow: { model.search = nil }))
                     .presentationSizing(.fitted)
             }
             #endif

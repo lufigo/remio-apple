@@ -163,6 +163,11 @@ struct TaskListView: View {
         }
         .refreshable { model.syncNow() }
         .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .trailingBar) {
+                SearchButton(place: list.map { .list($0.id) })
+            }
+            #endif
             // The condition stays inside the item: a conditional item hid the large title on iPhone.
             ToolbarItem(placement: .trailingBar) {
                 if let list {

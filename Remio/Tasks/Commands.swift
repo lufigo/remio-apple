@@ -35,7 +35,9 @@ extension FocusedValues {
     /// New Note of the notes list on screen: File › New makes a note there instead of a task (Mac, iPad keyboard).
     @Entry var newNote: (() -> Void)?
     /// Search Everywhere on iPad (⌘K); the Mac has it in MacCommands.
-    @Entry var searchEverywhere: (() -> Void)?
+    @Entry var searchEverywhere: ((SearchPlace?) -> Void)?
+    /// What the screen shows, for the narrowed scope of Search Everywhere.
+    @Entry var searchPlace: SearchPlace?
 }
 
 struct RemioCommands: Commands {
@@ -43,6 +45,7 @@ struct RemioCommands: Commands {
     @FocusedValue(\.notesSearch) private var notesSearch
     @FocusedValue(\.newNote) private var newNote
     @FocusedValue(\.searchEverywhere) private var searchEverywhere
+    @FocusedValue(\.searchPlace) private var searchPlace
     @FocusedValue(\.calActions) private var cal
 
     var body: some Commands {
@@ -65,7 +68,7 @@ struct RemioCommands: Commands {
         }
         CommandGroup(before: .sidebar) {
             #if os(iOS)
-            Button("Search Everywhere") { searchEverywhere?() }
+            Button("Search Everywhere") { searchEverywhere?(searchPlace) }
                 .keyboardShortcut("k")
                 .disabled(searchEverywhere == nil)
             Divider()

@@ -17,16 +17,15 @@ public struct EventHit: Sendable, Hashable, Identifiable {
     public var recurring: Bool
 }
 
-/// Events whose title, place or notes hold every word of `query`, upcoming from the nearest first, then the past from
-/// the latest. Overrides are found through their series.
+/// Events whose title, place or notes match (`WordMatch`), upcoming from the nearest first, then the past from the
+/// latest; invited ones too, never busy time. Overrides are found through their series.
 public func searchEvents(_ cal: CalData, query: String, today: String, limit: Int = 50) -> [EventHit] {
-    let words = SearchText.words(query)
-    guard !words.isEmpty else { return [] }
+    guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
     var out: [EventHit] = []
     for r in cal.events where !r.isDeleted && !r.busy && r.str("series_id") == nil {
-        guard let c = cal.calMap[r.listId] else { continue }
+        guard let c = cal.calMap[r.listId] ?? cal.invitedAll[r.id]?.cal else { continue }
         let title = r.str("title") ?? "", place = r.str("location") ?? "", notes = r.str("notes") ?? ""
-        guard SearchText.matches(words, title + "\n" + place + "\n" + notes) else { continue }
+        guard WordMatch.matches(title, query) || WordMatch.matches(place, query) || WordMatch.matches(notes, query) else { continue }
         out.append(EventHit(id: r.id, title: title, location: place, start: r.str("start") ?? "", startTz: r.str("start_tz"),
                             calendarId: c.id, calendarName: c.name, recurring: !(r.str("rrule") ?? "").isEmpty || !r.strs("rdates").isEmpty))
     }
