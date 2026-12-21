@@ -289,7 +289,8 @@ struct TimeGridView: View {
     @ViewBuilder private func allDayStrip(_ map: [String: [Occ]], tasks: [String: [TaskOcc]]) -> some View {
         let drawn = sweep ?? handlers.draft.wrappedValue
             HStack(alignment: .top, spacing: 0) {
-                Text("all-day").font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+                Text("all-day").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    .lineLimit(2).minimumScaleFactor(0.6) // two lines in the narrow gutter of the iPhone week
                     .frame(width: gutter - 6, alignment: .trailing).padding(.trailing, 6)
                 ForEach(days, id: \.self) { d in
                     VStack(spacing: 2) {

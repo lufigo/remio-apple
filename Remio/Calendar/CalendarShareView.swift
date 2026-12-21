@@ -6,7 +6,6 @@ import SwiftUI
 struct CalendarShareView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let calendarId: String
 
     /// The parts of the window (A2MacNastaveni, A2MacSdileni, A2MacZdroj).
@@ -38,25 +37,26 @@ struct CalendarShareView: View {
     private var owner: Bool { c?.role == .owner }
 
     var body: some View {
-        Group {
-            if sizeClass != .compact, let c {
+        // columns by the sheet's own width, as AddCalendarView
+        GeometryReader { g in
+            if g.size.width >= 500, let c {
                 HStack(spacing: 0) {
                     SideNav(items: parts(c), selected: $part) {
                         HStack(spacing: 8) { CalDot(color: c.tint, size: 10); Text(c.name).font(.headline).lineLimit(1) }
                             .padding(8)
                     }
                     Divider()
-                    NavigationStack { page(c) }
+                    NavigationStack { page(c, all: false) }
                 }
-                .macSheet(width: 660, height: 520)
             } else {
                 NavigationStack {
-                    if let c { page(c) } else {
+                    if let c { page(c, all: true) } else {
                         ContentUnavailableView("Calendar Not Found", systemImage: "calendar.badge.exclamationmark")
                     }
                 }
             }
         }
+        .macSheet(width: 660, height: 520)
         .onAppear { name = c?.name ?? ""; color = c?.color ?? "" }
         .onDisappear(perform: saveLook)
         .task { await load() }
@@ -78,9 +78,8 @@ struct CalendarShareView: View {
     }
 
     /// One part where the column picks it, all of them in one list on the iPhone.
-    private func page(_ c: CalendarT) -> some View {
-        let all = sizeClass == .compact
-        return Form {
+    private func page(_ c: CalendarT, all: Bool) -> some View {
+        Form {
             if all || part == .general {
                 if owner {
                     Section {

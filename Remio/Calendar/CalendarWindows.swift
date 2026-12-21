@@ -22,6 +22,7 @@ struct SideNav<Item: Hashable, Head: View>: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled() // the fill already says which one is chosen
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Spacer(minLength: 0)
@@ -35,7 +36,6 @@ struct SideNav<Item: Hashable, Head: View>: View {
 /// One window for every way to add a calendar: a new one, an address, holidays, a CalDAV account, a file.
 struct AddCalendarView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
     /// The calendar added from outside, for its settings.
     var added: (String) -> Void
 
@@ -76,9 +76,11 @@ struct AddCalendarView: View {
     @State private var file: IcsFile?
 
     var body: some View {
-        Group {
-            if sizeClass == .compact { list } else { columns }
+        // by the sheet's own width: a sheet on the iPad says it is compact, yet the two columns fit it
+        GeometryReader { g in
+            if g.size.width >= 500 { columns } else { list }
         }
+        .macSheet(width: 660, height: 520)
         .fileImporter(isPresented: $picking, allowedContentTypes: IcsFile.types) { result in
             if case .success(let url) = result { file = IcsFile.read(url) }
         }
@@ -94,14 +96,13 @@ struct AddCalendarView: View {
                 NavigationStack { page(kind) }.id(kind)
             }
         }
-        .macSheet(width: 660, height: 520)
     }
 
     private var list: some View {
         NavigationStack {
             List(Kind.allCases) { k in
                 if k == .file {
-                    Button { picking = true } label: { row(k) }
+                    Button { picking = true } label: { row(k) }.buttonStyle(.plain)
                 } else {
                     NavigationLink { page(k) } label: { row(k) }
                 }
@@ -151,15 +152,17 @@ struct CalColorPicker: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: platformMac ? 28 : 44), spacing: 6)], spacing: 6) {
             ForEach(calColors, id: \.self) { c in
+                // a calendar the server made carries a name ("blue"), not a hex: the first dot stands for it
+                let on = c == color || (c == calColors.first && !color.isEmpty && !color.hasPrefix("#"))
                 Button { color = c } label: {
                     Circle().fill(Color(hex: c)).frame(width: platformMac ? 22 : 28, height: platformMac ? 22 : 28)
-                        .overlay { if c == color { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white) } }
+                        .overlay { if on { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white) } }
                         .frame(minWidth: touchTarget, minHeight: touchTarget)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: c))
-                .accessibilityAddTraits(c == color ? .isSelected : [])
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
