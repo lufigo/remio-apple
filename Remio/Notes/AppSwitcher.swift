@@ -32,18 +32,37 @@ struct AppSwitcher: ViewModifier {
     }
 }
 
-/// The remio mark: a white check on the blue square (as in the artifact).
+extension AppModule {
+    /// The module's mark in the switcher: a symbol in white on its colour.
+    var symbol: String {
+        switch self {
+        case .tasks: "checkmark"
+        case .notes: "doc.text.fill"
+        case .calendar: "calendar"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .tasks: Color(hex: "#0066cc")
+        case .notes: Color(hex: "#0f8b8d")
+        case .calendar: calendarColor
+        }
+    }
+}
+
+/// The remio mark of the open module (as in the artifact).
 struct BrandMark: View {
+    let module: AppModule
     @ScaledMetric private var size: CGFloat
 
-    init(size: CGFloat = 24) { _size = ScaledMetric(wrappedValue: size, relativeTo: .headline) }
+    init(_ module: AppModule, size: CGFloat = 24) { self.module = module; _size = ScaledMetric(wrappedValue: size, relativeTo: .headline) }
 
     var body: some View {
-        Image(systemName: "checkmark")
+        Image(systemName: module.symbol)
             .font(.system(size: size * 0.5, weight: .heavy))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color(hex: "#0066cc"), in: .rect(cornerRadius: size * 0.28))
+            .background(module.color, in: .rect(cornerRadius: size * 0.28))
             .accessibilityHidden(true)
     }
 }
@@ -62,7 +81,7 @@ extension AppSwitcher {
             .labelsHidden()
         } label: {
             HStack(spacing: 8) {
-                BrandMark()
+                BrandMark(model.module)
                 Text(verbatim: "remio").font(.headline).foregroundStyle(.primary)
                 Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }
@@ -84,7 +103,7 @@ private struct MacAppSwitcher: View {
     var body: some View {
         Button { open.toggle() } label: {
             HStack(spacing: 7) {
-                BrandMark(size: 24)
+                BrandMark(model.module, size: 24)
                 Text(verbatim: "remio").font(.title2.weight(.bold)).foregroundStyle(.primary)
                 Image(systemName: "chevron.down").font(.callout.weight(.bold)).foregroundStyle(.secondary)
             }
@@ -98,11 +117,11 @@ private struct MacAppSwitcher: View {
         // pointing at the chevron, so the panel opens under the button and not past the window's left edge
         .popover(isPresented: $open, attachmentAnchor: .point(.bottomTrailing), arrowEdge: .bottom) {
             VStack(spacing: 2) {
-                row(.tasks, title: "Tasks", symbol: "checkmark", color: Color(hex: "#0066cc"),
+                row(.tasks, title: "Tasks",
                     detail: Text("\(model.library.count(.today)) today"), keys: "⌥⌘1")
-                row(.notes, title: "Notes", symbol: "doc.text.fill", color: Color(hex: "#c46f00"),
+                row(.notes, title: "Notes",
                     detail: Text("\(model.notes?.mentions.count ?? 0) mentions"), keys: "⌥⌘2")
-                row(.calendar, title: "Calendar", symbol: "calendar", color: calendarColor,
+                row(.calendar, title: "Calendar",
                     detail: Text("\(model.cal.calendars.count) calendars"), keys: "⌥⌘3")
             }
             .padding(6)
@@ -111,17 +130,17 @@ private struct MacAppSwitcher: View {
         }
     }
 
-    private func row(_ module: AppModule, title: LocalizedStringResource, symbol: String, color: Color, detail: Text, keys: String) -> some View {
+    private func row(_ module: AppModule, title: LocalizedStringResource, detail: Text, keys: String) -> some View {
         let on = model.module == module
         return Button {
             model.module = module
             open = false
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
+                Image(systemName: module.symbol)
                     .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 26, height: 26)
-                    .background(color, in: .rect(cornerRadius: 7))
+                    .background(module.color, in: .rect(cornerRadius: 7))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.body.weight(.semibold))
                     (detail + Text(verbatim: " · " + keys)).font(.caption).foregroundStyle(.secondary)

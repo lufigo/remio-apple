@@ -70,7 +70,7 @@ struct FindTimeView: View {
                                 Spacer()
                                 if s == start { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel(Text("Chosen")) }
                             }
-                            .frame(minHeight: 44).contentShape(.rect)
+                            .frame(minHeight: touchTarget).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                     }

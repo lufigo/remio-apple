@@ -79,7 +79,7 @@ struct MacDropZone: View {
     var body: some View {
         Button(action: open) {
             Label("Drag a file here or click", systemImage: "square.and.arrow.up")
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: touchTarget)
                 .foregroundStyle(Color.accentColor)
                 .background(RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(Color.accentColor.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))

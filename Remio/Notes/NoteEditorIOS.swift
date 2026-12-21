@@ -350,7 +350,7 @@ struct NoteFormatSheet: View {
     private func markButton(_ mark: NoteMark, _ label: Text, _ name: LocalizedStringKey) -> some View {
         let on = controller.marks.contains(mark)
         return Button { controller.toggle(mark) } label: {
-            label.font(.title3).frame(maxWidth: .infinity, minHeight: 44)
+            label.font(.title3).frame(maxWidth: .infinity, minHeight: touchTarget)
                 .background(on ? Color.accentColor.opacity(0.18) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

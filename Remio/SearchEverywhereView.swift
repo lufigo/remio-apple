@@ -216,7 +216,7 @@ struct SearchEverywhereView: View {
             }
             if compact {
                 Button("Cancel", action: host.close)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: touchTarget)
             }
         }
         .padding(.horizontal, compact ? 16 : 20)
@@ -550,7 +550,7 @@ private struct SearchRow: View {
                     }
                 }
                 .padding(.horizontal, 10)
-                .frame(minHeight: 44)
+                .frame(minHeight: touchTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
