@@ -93,9 +93,11 @@ public struct Prefs: Codable, Hashable, Sendable {
     public var allDayTime: String?
     public var notifyAssigned: Bool?
     public var locale: String?
-    /// The calendar for a new event chosen in the web settings.
+    /// The calendar for a new event, nil: the first writable one.
     public var defaultCalendarId: String?
-    enum CodingKeys: String, CodingKey { case allDayTime = "all_day_time", notifyAssigned = "notify_assigned", locale, defaultCalendarId = "default_calendar_id" }
+    /// The view the calendar opens in: day, week, month, year or agenda.
+    public var calendarView: String?
+    enum CodingKeys: String, CodingKey { case allDayTime = "all_day_time", notifyAssigned = "notify_assigned", locale, defaultCalendarId = "default_calendar_id", calendarView = "calendar_view" }
 }
 
 public struct Me: Codable, Hashable, Sendable {

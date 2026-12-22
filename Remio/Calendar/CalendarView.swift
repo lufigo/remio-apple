@@ -71,6 +71,12 @@ struct CalendarView: View {
         .onChange(of: day) { draft = nil }
         .onChange(of: tab) { draft = nil }
         .onAppear { openRequested() }
+        // the view chosen in the settings, here or on the web (D-089)
+        .onChange(of: model.me?.prefs?.calendarView, initial: true) { _, view in
+            guard let view, view != model.appliedCalendarView, let chosen = CalTab(rawValue: view) else { return }
+            model.appliedCalendarView = view
+            tab = chosen
+        }
         .focusedSceneValue(\.calActions, actions)
         .focusedSceneValue(\.searchPlace, .calendar)
         // a change of a series from dragging or the keyboard waits for this (D-103: the narrowest first)
