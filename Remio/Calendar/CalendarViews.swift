@@ -401,20 +401,11 @@ struct TimeGridView: View {
                 if let drawn = sweep ?? handlers.draft.wrappedValue, let from = drawn.start, let to = drawn.end {
                     ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                         if drawn.first <= d && d <= drawn.last {
-                            let top = d == drawn.first ? CGFloat(from) / 60 * hour : 0
-                            let bottom = d == drawn.last ? CGFloat(to) / 60 * hour : 24 * hour
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("New Event").font(.caption.weight(.semibold))
-                                Text(CalFormat.time(instantOf(drawn.walls.start, nil))).font(.caption2)
-                            }
-                            .lineLimit(1)
-                            .padding(.horizontal, 4).padding(.vertical, 2)
-                            .frame(width: max(0, colW - 2), height: max(14, bottom - top - 1), alignment: .topLeading)
-                            .background(calendarColor.opacity(0.25), in: .rect(cornerRadius: 5))
-                            .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(calendarColor, lineWidth: 1) }
-                            .clipped()
-                            .draftPopover(handlers, anchor: sweep == nil && d == drawn.first)
-                            .offset(x: gutter + colW * CGFloat(i) + 1, y: top)
+                            let top: CGFloat = d == drawn.first ? CGFloat(from) / 60 * hour : 0
+                            let bottom: CGFloat = d == drawn.last ? CGFloat(to) / 60 * hour : 24 * hour
+                            drawnBlock(drawn, width: max(0, colW - 2), height: max(14, bottom - top - 1))
+                                .draftPopover(handlers, anchor: sweep == nil && d == drawn.first)
+                                .offset(x: gutter + colW * CGFloat(i) + 1, y: top)
                         }
                     }
                 }
@@ -439,6 +430,21 @@ struct TimeGridView: View {
     }
 
     // MARK: blocks and dragging
+
+    /// One day's part of the event being drawn. A function of its own: inside the grid it was too much for the type checker of Xcode 26.
+    private func drawnBlock(_ drawn: CalDraft, width: CGFloat, height: CGFloat) -> some View {
+        let start: String = CalFormat.time(instantOf(drawn.walls.start, nil))
+        return VStack(alignment: .leading, spacing: 1) {
+            Text("New Event").font(.caption.weight(.semibold))
+            Text(start).font(.caption2)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .frame(width: width, height: height, alignment: .topLeading)
+        .background(calendarColor.opacity(0.25), in: .rect(cornerRadius: 5))
+        .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(calendarColor, lineWidth: 1) }
+        .clipped()
+    }
 
     @ViewBuilder private func block(_ e: GridEntry, day: Int, colW: CGFloat, height: CGFloat) -> some View {
         let lift = drag?.key == e.key && drag?.resize == false && !reduceMotion
