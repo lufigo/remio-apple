@@ -14,7 +14,7 @@ struct RemioApp: App {
         #if os(macOS)
         // Several windows (D-082): each has its own place; File › New Window ⌃⌘N, a list in a new window ⌥⌘O.
         WindowGroup(for: WindowPlace.self) { $place in
-            window(RootView(initial: place.destination))
+            window(RootView(initial: place.destination).modifier(KeepsOpenWindow()))
         } defaultValue: { WindowPlace() }
         .defaultSize(width: 1200, height: 780)
         .commands {

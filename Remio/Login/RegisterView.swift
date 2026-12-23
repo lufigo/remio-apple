@@ -3,21 +3,29 @@ import SwiftUI
 
 /// Create account (artifact boards IphoneRegistrace, IpadRegistrace). `onDone(true)` when the account waits for the e-mail link.
 struct RegisterView: View {
-    @Environment(AppModel.self) private var model
+    @Environment(AppModel.self) var model
     @Environment(\.dismiss) private var dismiss
     let server: ServerProbe
     let onDone: (Bool) -> Void
 
-    @State private var name = ""
-    @State private var email = ""
-    @State private var password = ""
-    @State private var busy = false
-    @State private var error: LocalizedStringResource?
+    @State var name = ""
+    @State var email = ""
+    @State var password = ""
+    @State var busy = false
+    @State var error: LocalizedStringResource?
 
-    private var longEnough: Bool { password.count >= 10 }
-    private var valid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && email.contains("@") && longEnough }
+    var longEnough: Bool { password.count >= 10 }
+    var valid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && email.contains("@") && longEnough }
 
     var body: some View {
+        #if os(macOS)
+        macBody
+        #else
+        phoneBody
+        #endif
+    }
+
+    private var phoneBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -56,7 +64,7 @@ struct RegisterView: View {
         }
     }
 
-    private func submit() {
+    func submit() {
         guard valid, !busy else { return }
         busy = true
         error = nil

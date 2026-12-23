@@ -12,6 +12,8 @@ enum MacPrefs {
     static let hotKey = "mac.hotKey"
     static let alarmWindow = "mac.alarmWindow"
     static let alarmSound = "mac.alarmSound"
+    static let alarmSoundName = "mac.alarmSoundName"
+    static let alarmOverFullScreen = "mac.alarmOverFullScreen"
     static let quickEntryList = "mac.quickEntryList"
     static let askedLogin = "mac.askedLaunchAtLogin"
 }

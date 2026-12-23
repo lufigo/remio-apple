@@ -49,22 +49,27 @@ struct Brand: View {
 /// A labelled input in the style of the design (white field, rounded, 50 pt).
 struct FieldBox<Content: View>: View {
     let label: LocalizedStringKey
-    var trailing: AnyView? = nil
     var invalid = false
+    var focused = false
     @ViewBuilder var content: Content
+
+    private var fieldColor: Color {
+        #if os(iOS)
+        .loginField
+        #else
+        .secondaryGroupedBackground
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Spacer()
-                trailing
-            }
+            Text(label).font(.footnote.weight(.semibold)).padding(.horizontal, 4)
             content
                 .padding(.horizontal, 14)
                 .frame(minHeight: 50)
-                .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(invalid ? Color.red : Color.separatorLine, lineWidth: invalid ? 1.5 : 0.5))
+                .background(fieldColor, in: .rect(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(invalid ? Color.red : focused ? Color.accentColor : Color.separatorLine,
+                                                                        lineWidth: invalid || focused ? 1.5 : 0.5))
         }
     }
 }

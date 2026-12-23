@@ -135,6 +135,8 @@ extension APIClient: SyncTransport {
                 continue
             }
             guard (200..<300).contains(status) else { throw APIError.server(status: status, code: "events") }
+            liveConnected = true
+            defer { liveConnected = false }
             var parser = SSEParser()
             for try await line in bytes.lines {
                 if parser.feed(line) == type { onEvent() }

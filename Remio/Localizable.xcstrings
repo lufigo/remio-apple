@@ -12225,6 +12225,748 @@
           }
         }
       }
+    },
+    "%@ at %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ v %2$@"
+          }
+        }
+      }
+    },
+    "%@ does not answer." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ neodpovídá."
+          }
+        }
+      }
+    },
+    "%@ · version %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · verze %2$@"
+          }
+        }
+      }
+    },
+    "12:00 – 13:00 · Personal" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12:00 – 13:00 · Osobní"
+          }
+        }
+      }
+    },
+    "Add and open in remio" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat a otevřít v remiu"
+          }
+        }
+      }
+    },
+    "Allowed, time sensitive on" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povolena, časově citlivá zapnutá"
+          }
+        }
+      }
+    },
+    "Back to sign-in" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět k přihlášení"
+          }
+        }
+      }
+    },
+    "Call the dentist" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zavolat zubaři"
+          }
+        }
+      }
+    },
+    "Cannot connect to the server" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nelze se připojit k serveru"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojeno"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data"
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smazání účtu"
+          }
+        }
+      }
+    },
+    "Deletes the account and your data on the server for good. Shared lists and collections pass to another member." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaže účet a tvoje data na serveru natrvalo. Sdílené seznamy a kolekce převezme jejich nejdéle připojený člen."
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostika"
+          }
+        }
+      }
+    },
+    "Disconnected" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpojeno"
+          }
+        }
+      }
+    },
+    "Download and install automatically" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stáhnout a nainstalovat automaticky"
+          }
+        }
+      }
+    },
+    "Edit Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravit jméno"
+          }
+        }
+      }
+    },
+    "Export my data" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportovat moje data"
+          }
+        }
+      }
+    },
+    "High priority" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorita vysoká"
+          }
+        }
+      }
+    },
+    "Low priority" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorita nízká"
+          }
+        }
+      }
+    },
+    "Medium priority" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorita střední"
+          }
+        }
+      }
+    },
+    "Information for support (without the content of tasks and notes)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informace pro podporu (bez obsahu úkolů a poznámek)"
+          }
+        }
+      }
+    },
+    "Last successful sync" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslední úspěšná synchronizace"
+          }
+        }
+      }
+    },
+    "Live changes from other devices" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Živé změny z jiných zařízení"
+          }
+        }
+      }
+    },
+    "Lunch with Jane" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oběd s Janou"
+          }
+        }
+      }
+    },
+    "Manage…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spravovat…"
+          }
+        }
+      }
+    },
+    "Not completed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesplněno"
+          }
+        }
+      }
+    },
+    "Notes offline" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámky offline"
+          }
+        }
+      }
+    },
+    "Nothing" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic"
+          }
+        }
+      }
+    },
+    "Nothing important\ngets past you." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic důležitého\nti neuteče."
+          }
+        }
+      }
+    },
+    "Open remio Window" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít okno remio"
+          }
+        }
+      }
+    },
+    "Opened notes stay on the Mac" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřené poznámky zůstávají v Macu"
+          }
+        }
+      }
+    },
+    "Play the sound" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přehrát zvuk"
+          }
+        }
+      }
+    },
+    "Quick Entry from Anywhere" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rychlé zadání odkudkoli"
+          }
+        }
+      }
+    },
+    "Revoke Password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit heslo"
+          }
+        }
+      }
+    },
+    "Revoke…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit…"
+          }
+        }
+      }
+    },
+    "Saves to" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloží se do"
+          }
+        }
+      }
+    },
+    "Show a window with sound while remio runs" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okno se zvukem, když remio běží"
+          }
+        }
+      }
+    },
+    "Sign out “%@”?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odhlásit „%@“?"
+          }
+        }
+      }
+    },
+    "Signed-in devices" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlášená zařízení"
+          }
+        }
+      }
+    },
+    "Signing out removes your data from this Mac, including changes not sent yet. remio first shows how many are waiting." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odhlášení smaže z Macu i neodeslané změny poznámek; remio před tím ukáže, kolik jich čeká."
+          }
+        }
+      }
+    },
+    "Snooze by" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odložit o"
+          }
+        }
+      }
+    },
+    "Sound" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zvuk"
+          }
+        }
+      }
+    },
+    "Synced %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizováno %@"
+          }
+        }
+      }
+    },
+    "Synced just now" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizováno před chvílí"
+          }
+        }
+      }
+    },
+    "Synchronization" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizace"
+          }
+        }
+      }
+    },
+    "Synchronize" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizovat"
+          }
+        }
+      }
+    },
+    "Tasks, calendar and notes on your own server. They work offline too." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkoly, kalendář a poznámky na tvém vlastním serveru. Fungují i bez připojení."
+          }
+        }
+      }
+    },
+    "That device has to sign in again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zařízení se bude muset znovu přihlásit."
+          }
+        }
+      }
+    },
+    "The data was not exported. Check the connection and try again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data se nepodařilo exportovat. Zkontroluj připojení a zkus to znovu."
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento Mac"
+          }
+        }
+      }
+    },
+    "Urgent reminder · 9:00" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naléhavá připomínka · 9:00"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze %@"
+          }
+        }
+      }
+    },
+    "Version %@ · checked %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze %1$@ · zkontrolováno %2$@"
+          }
+        }
+      }
+    },
+    "Welcome back" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vítej zpátky"
+          }
+        }
+      }
+    },
+    "When notifications are off, remio shows it here in orange and reminders do not arrive." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Když jsou oznámení vypnutá, remio to tu ukáže oranžově a připomínky nedorazí."
+          }
+        }
+      }
+    },
+    "Window over other apps even in full screen" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okno nad ostatními i v režimu celé obrazovky"
+          }
+        }
+      }
+    },
+    "Your session has ended. Changes saved on this Mac are sent after you sign in." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relace vypršela. Změny uložené v Macu se odešlou po přihlášení."
+          }
+        }
+      }
+    },
+    "Your tasks and plans are waiting." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvoje úkoly a plány na tebe čekají."
+          }
+        }
+      }
+    },
+    "remio works offline. Reminders still ring, and changes are sent once the connection is back. The dot: green synced, blue syncing, orange waiting, red error." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac funguje offline. Připomínky zazní dál a změny se odešlou, jakmile se spojení obnoví. Tečka u stavu: zelená synchronizováno, modrá probíhá, oranžová čeká, červená chyba."
+          }
+        }
+      }
+    },
+    "synced %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "synchronizace %@"
+          }
+        }
+      }
+    },
+    "version %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verze %@"
+          }
+        }
+      }
+    },
+    "%lld left" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zbývá"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zbývá"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zbývají"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minut"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuty"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Snooze %lld min" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odložit o %lld min"
+          }
+        }
+      }
+    },
+    "Log in" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlásit"
+          }
+        }
+      }
+    },
+    "name@example.com" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jmeno@example.com"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

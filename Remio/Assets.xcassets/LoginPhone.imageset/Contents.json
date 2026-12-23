@@ -1,0 +1,41 @@
+{
+  "images": [
+    {
+      "idiom": "universal",
+      "filename": "phone-en-light.jpg"
+    },
+    {
+      "idiom": "universal",
+      "filename": "phone-en-dark.jpg",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
+    },
+    {
+      "idiom": "universal",
+      "filename": "phone-cs-light.jpg",
+      "locale": "cs"
+    },
+    {
+      "idiom": "universal",
+      "filename": "phone-cs-dark.jpg",
+      "locale": "cs",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "localizable": true
+  }
+}

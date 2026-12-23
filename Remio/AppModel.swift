@@ -28,7 +28,13 @@ final class AppModel {
     private(set) var serverURL: URL?
     private(set) var api: APIClient?
     /// Sync (SYNC.md): state of the last round and live counts of the local database.
-    private(set) var syncState: SyncState = .idle
+    private(set) var syncState: SyncState = .idle {
+        didSet { if syncState == .idle && oldValue == .syncing { lastSync = Date() } }
+    }
+    /// When the last round of sync went through.
+    private(set) var lastSync = UserDefaults.standard.object(forKey: "sync.last") as? Date {
+        didSet { UserDefaults.standard.set(lastSync, forKey: "sync.last") }
+    }
     private(set) var summary = SyncSummary()
     /// Lists and tasks for the screens, rebuilt after every local write.
     private(set) var library = Library(today: Day.today().description)
@@ -326,7 +332,7 @@ final class AppModel {
     /// Complete or Snooze on a notification, or the notification opened. Waits until the change is stored and sent,
     /// because an action answered from the lock screen may run with the app in the background.
     func answerReminder(taskId: String, key: String, kind: ReminderKind, at: Int, action: String,
-                        snoozeMinutes: Int = Reminders.snoozeMinutes) async {
+                        snoozeMinutes: Int = ReminderScheduler.snoozeMinutes) async {
         reminders.acknowledge(key: key, at: at)
         await start()
         guard let userId, let engine else { return }
@@ -607,6 +613,28 @@ final class AppModel {
         if let me = try? await api.me() { remember(me); phase = .signedIn(me) }
     }
 
+    // MARK: what Settings shows
+
+    func pendingTitles() -> [String] { (try? database?.pendingTitles()) ?? [] }
+
+    func devices() async throws(APIError) -> [UserDevice] {
+        guard let api else { throw .signedOut }
+        return try await api.devices()
+    }
+
+    func revokeDevice(_ id: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.revokeDevice(id)
+    }
+
+    /// The device id of this install on the server.
+    var deviceId: String? { tokens.load()?.deviceId ?? me?.deviceId }
+
+    func exportData() async throws(APIError) -> Data {
+        guard let api else { throw .signedOut }
+        return try await api.export()
+    }
+
     /// D-069: deletes the account on the server, then everything of it on this device.
     func deleteAccount(password: String?) async throws(APIError) {
         guard let api else { throw .signedOut }
@@ -730,11 +758,11 @@ final class AppModel {
     static var device: DeviceInfo {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         #if canImport(UIKit)
-        let name = UIDevice.current.name
+        let name = UIDevice.current.name, platform = "ios"
         #else
-        let name = Host.current().localizedName ?? "Mac"
+        let name = Host.current().localizedName ?? "Mac", platform = "macos"
         #endif
-        return DeviceInfo(name: name, platform: "ios", appVersion: version)
+        return DeviceInfo(name: name, platform: platform, appVersion: version)
     }
 }
 

@@ -145,6 +145,21 @@ public final class AppDatabase: Sendable {
         }
     }
 
+    /// Names of the items with a change still waiting to be sent, newest last, each once.
+    public func pendingTitles(limit: Int = 3) throws -> [String] {
+        let changes = try outbox(limit: 200)
+        return try writer.read { db in
+            var seen = Set<String>(), titles: [String] = []
+            for c in changes where seen.insert(c.entity + "/" + c.id).inserted {
+                let fields = try Self.record(c.entity, c.id, db)?.fields
+                guard case .string(let t)? = (fields?["title"] ?? fields?["name"])?.v, !t.isEmpty else { continue }
+                titles.append(t)
+                if titles.count == limit { break }
+            }
+            return titles
+        }
+    }
+
     public func outboxCount() throws -> Int {
         try writer.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM outbox") ?? 0 }
     }

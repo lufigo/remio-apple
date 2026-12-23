@@ -1,0 +1,20 @@
+{
+  "images": [
+    {
+      "idiom": "universal",
+      "filename": "phone-dark-en-light.jpg"
+    },
+    {
+      "idiom": "universal",
+      "filename": "phone-dark-cs-light.jpg",
+      "locale": "cs"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "localizable": true
+  }
+}

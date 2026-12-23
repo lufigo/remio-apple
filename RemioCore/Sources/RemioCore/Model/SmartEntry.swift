@@ -1,5 +1,12 @@
 import Foundation
 
+/// One recognised part of a typed line; `range` is in UTF-16 units, as AppKit and UIKit count.
+public struct SmartToken: Equatable, Sendable {
+    public enum Kind: Sendable { case when, repetition, tag, priority }
+    public var kind: Kind
+    public var range: NSRange
+}
+
 /// What smart entry found in a typed line.
 public struct SmartParsed: Equatable, Sendable {
     public var title: String
@@ -9,6 +16,8 @@ public struct SmartParsed: Equatable, Sendable {
     public var remindTime: String?
     public var repeatRule: RepeatRule?
     public var tags: [String]
+    /// Where the recognised parts stand in the typed line, for highlighting.
+    public var tokens: [SmartToken] = []
 
     public var isEmpty: Bool { priority == nil && remindDate == nil && remindTime == nil && repeatRule == nil && tags.isEmpty }
 }
@@ -44,7 +53,15 @@ public enum SmartEntry {
         var kept: [String] = [] // text that looked like a date or time but is not (31.2., "v 99") goes back where it was
 
         /// Removes the first match; a match `ok` refuses is parked and restored in the title.
-        func take(_ r: NSRegularExpression, _ ok: ([String?]) -> Bool = { _ in true }) -> [String?]? {
+        /// A match is blanked with the same number of spaces, so the places of later matches stay those of the typed line.
+        func note(_ kind: SmartToken.Kind, _ range: NSRange) {
+            // a pattern may run on over the spaces after its word, more of them where an earlier match was blanked
+            let ns = s as NSString
+            var r = range
+            while r.length > 0, ns.character(at: r.location + r.length - 1) == 32 { r.length -= 1 }
+            out.tokens.append(SmartToken(kind: kind, range: NSRange(location: r.location - 1, length: r.length)))
+        }
+        func take(_ kind: SmartToken.Kind, _ r: NSRegularExpression, _ ok: ([String?]) -> Bool = { _ in true }) -> [String?]? {
             let ns = s as NSString
             guard let m = r.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) else { return nil }
             let groups: [String?] = (0..<m.numberOfRanges).map { i in
@@ -53,7 +70,14 @@ public enum SmartEntry {
             }
             let good = ok(groups)
             let mid: String
-            if good { mid = " " } else { kept.append(groups[0]!); mid = " \u{0}\(kept.count - 1)\u{0} " }
+            if good {
+                note(kind, m.range)
+                mid = String(repeating: " ", count: m.range.length)
+            } else {
+                // parked as private-use characters of the same length, which no pattern below matches
+                mid = String(repeating: String(UnicodeScalar(0xE000 + kept.count)!), count: m.range.length)
+                kept.append(groups[0]!)
+            }
             s = ns.replacingCharacters(in: m.range, with: mid)
             return good ? groups : nil
         }
@@ -63,21 +87,22 @@ public enum SmartEntry {
         while let m = tagRe.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length)) {
             let n = (s as NSString).substring(with: m.range(at: 1))
             if !out.tags.contains(where: { $0.lowercased() == n.lowercased() }) { out.tags.append(n) }
-            s = (s as NSString).replacingCharacters(in: m.range, with: " ")
+            note(.tag, m.range)
+            s = (s as NSString).replacingCharacters(in: m.range, with: String(repeating: " ", count: m.range.length))
         }
-        if let m = take(re("(?<=\\s)(!{1,3})(?=\\s)")) { out.priority = m[1]!.count }
+        if let m = take(.priority, re("(?<=\\s)(!{1,3})(?=\\s)")) { out.priority = m[1]!.count }
 
         // repeat
         let unitAlt = units.map(\.0).joined(separator: "|")
         var freq: String?, interval = 1
-        if let m = take(word("(?:každ[ýéá]|every)\\s+(\\d{1,3})\\s*(\(unitAlt))")) { freq = unit(m[2]!); interval = Int(m[1]!)! }
-        if freq == nil, let m = take(word("(?:každ[ýéá]|every)\\s+(\(unitAlt))")) { freq = unit(m[1]!) }
-        if freq == nil { for (src, f) in fixed { if take(word(src)) != nil { freq = f; break } } }
+        if let m = take(.repetition, word("(?:každ[ýéá]|every)\\s+(\\d{1,3})\\s*(\(unitAlt))")) { freq = unit(m[2]!); interval = Int(m[1]!)! }
+        if freq == nil, let m = take(.repetition, word("(?:každ[ýéá]|every)\\s+(\(unitAlt))")) { freq = unit(m[1]!) }
+        if freq == nil { for (src, f) in fixed { if take(.repetition, word(src)) != nil { freq = f; break } } }
 
         // time: "v 12", "ve 12:30", "at 5pm", "12:30"
         let okTime: ([String?]) -> Bool = { g in Int(g[1]!)! <= 23 && Int(g[2] ?? "0")! <= 59 }
-        var m = take(word("(?:v|ve|at|@)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?"), okTime)
-        if m == nil { m = take(re("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])"), okTime) }
+        var m = take(.when, word("(?:v|ve|at|@)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?"), okTime)
+        if m == nil { m = take(.when, re("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])"), okTime) }
         if let m {
             var h = Int(m[1]!)!
             let ap = m.count > 3 ? m[3]?.lowercased() : nil
@@ -87,19 +112,19 @@ public enum SmartEntry {
 
         // date
         var date: Day?
-        if take(word("pozítří|pozitri|day after tomorrow")) != nil { date = today.adding(days: 2) }
-        if date == nil, take(word("zítra|zitra|tomorrow")) != nil { date = today.adding(days: 1) }
-        if date == nil, take(word("dnes|dneska|today")) != nil { date = today }
-        if date == nil, let m = take(word("za\\s+(\\d{1,3})\\s*(dní|dny|dni|den|týdny|týdnů|týden|tyden|in\\s+\\d+)|in\\s+(\\d{1,3})\\s*(days?|weeks?)")) {
+        if take(.when, word("pozítří|pozitri|day after tomorrow")) != nil { date = today.adding(days: 2) }
+        if date == nil, take(.when, word("zítra|zitra|tomorrow")) != nil { date = today.adding(days: 1) }
+        if date == nil, take(.when, word("dnes|dneska|today")) != nil { date = today }
+        if date == nil, let m = take(.when, word("za\\s+(\\d{1,3})\\s*(dní|dny|dni|den|týdny|týdnů|týden|tyden|in\\s+\\d+)|in\\s+(\\d{1,3})\\s*(days?|weeks?)")) {
             let n = Int(m[1] ?? m[3] ?? "0") ?? 0
             let u = (m[2] ?? m[4] ?? "").lowercased()
             let weeks = ["týd", "tyd", "week"].contains { u.hasPrefix($0) }
             date = today.adding(days: weeks ? n * 7 : n)
         }
-        if date == nil, let m = take(re("(?<![\\d.])(\\d{4})-(\\d{2})-(\\d{2})(?![\\d])"), { Day($0[0]!) != nil }) { date = Day(m[0]!) }
+        if date == nil, let m = take(.when, re("(?<![\\d.])(\\d{4})-(\\d{2})-(\\d{2})(?![\\d])"), { Day($0[0]!) != nil }) { date = Day(m[0]!) }
         if date == nil {
             let real: ([String?]) -> Bool = { g in Day(year: Int(g[3] ?? "") ?? today.year, month: Int(g[2]!)!, day: Int(g[1]!)!) != nil }
-            if let m = take(re("(?<![\\d.])(\\d{1,2})\\.\\s?(\\d{1,2})\\.(?:\\s?(\\d{4}))?(?![\\d])"), real) {
+            if let m = take(.when, re("(?<![\\d.])(\\d{1,2})\\.\\s?(\\d{1,2})\\.(?:\\s?(\\d{4}))?(?![\\d])"), real) {
                 let d = Int(m[1]!)!, mo = Int(m[2]!)!
                 if let y = Int(m[3] ?? "") { date = Day(year: y, month: mo, day: d) } else {
                     let here = Day(year: today.year, month: mo, day: d)!
@@ -109,7 +134,7 @@ public enum SmartEntry {
             }
         }
         if date == nil {
-            for (n, src) in weekdays where take(word("(?:v|ve|o|on|next)\\s+(?:\(src))|(?:\(src))")) != nil {
+            for (n, src) in weekdays where take(.when, word("(?:v|ve|o|on|next)\\s+(?:\(src))|(?:\(src))")) != nil {
                 date = today.adding(days: ((n - today.weekday + 6) % 7) + 1) // strictly after today
                 break
             }
@@ -122,10 +147,13 @@ public enum SmartEntry {
         }
 
         var title = s
-        for (i, k) in kept.enumerated() { title = title.replacingOccurrences(of: "\u{0}\(i)\u{0}", with: k) }
+        for (i, k) in kept.enumerated() {
+            title = title.replacingOccurrences(of: String(repeating: String(UnicodeScalar(0xE000 + i)!), count: (k as NSString).length), with: k)
+        }
         title = title.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .replacingOccurrences(of: "\\s+([,.;:])", with: "$1", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
+        out.tokens.sort { $0.range.location < $1.range.location }
         out.title = title.isEmpty ? input.trimmingCharacters(in: .whitespacesAndNewlines) : title
         return out
     }

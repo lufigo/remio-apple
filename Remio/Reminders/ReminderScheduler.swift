@@ -26,10 +26,17 @@ final class ReminderScheduler {
         static let alarms = "reminders.alarms"
     }
 
+    /// How long Snooze on a notification or the alarm window puts a reminder off (Settings › Reminders on the Mac).
+    static let snoozeKey = "reminders.snoozeMinutes"
+    static var snoozeMinutes: Int {
+        let m = UserDefaults.standard.integer(forKey: snoozeKey)
+        return m > 0 ? m : Reminders.snoozeMinutes
+    }
+
     func registerCategories() {
         let complete = UNNotificationAction(identifier: Self.completeAction, title: String(localized: "Complete"), options: [],
                                             icon: UNNotificationActionIcon(systemImageName: "checkmark.circle"))
-        let snooze = UNNotificationAction(identifier: Self.snoozeAction, title: String(localized: "Snooze 10 min"), options: [],
+        let snooze = UNNotificationAction(identifier: Self.snoozeAction, title: String(localized: "Snooze \(Self.snoozeMinutes) min"), options: [],
                                           icon: UNNotificationActionIcon(systemImageName: "clock"))
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: [complete, snooze], intentIdentifiers: []),
