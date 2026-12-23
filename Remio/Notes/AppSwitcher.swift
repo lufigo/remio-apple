@@ -103,16 +103,10 @@ private struct MacAppSwitcher: View {
     var body: some View {
         Button { open.toggle() } label: {
             HStack(spacing: 7) {
-                if model.module == .calendar {
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                        .frame(width: 20, height: 20).background(Color(hex: "#0a6cff"), in: .rect(cornerRadius: 6))
-                        .accessibilityHidden(true)
-                    (Text(verbatim: "remio").fontWeight(.bold) + Text(verbatim: " · ").foregroundStyle(.secondary) + Text(model.module.title).fontWeight(.medium).foregroundStyle(.secondary))
-                        .font(.system(size: 14)).lineLimit(1)
-                } else {
-                    BrandMark(model.module, size: 24)
-                    Text(verbatim: "remio").font(.title2.weight(.bold)).foregroundStyle(.primary)
-                }
+                // the same in all three: the module's mark, "remio" and which module it is
+                BrandMark(model.module, size: 24)
+                (Text(verbatim: "remio").fontWeight(.bold) + Text(verbatim: " · ").foregroundStyle(.secondary) + Text(model.module.title).fontWeight(.medium).foregroundStyle(.secondary))
+                    .font(.title2).foregroundStyle(.primary).lineLimit(1)
                 Image(systemName: "chevron.down").font(.callout.weight(.bold)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 6).padding(.vertical, 4)
