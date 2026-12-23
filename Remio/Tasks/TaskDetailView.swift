@@ -62,9 +62,13 @@ struct TaskDetailView: View {
             }
             Section("Repeat and Alerts") {
                 RepeatRows(task: task)
-                Picker(selection: early) {
-                    Text("None").tag(0)
-                    ForEach([5, 10, 15, 30, 60, 120, 1440], id: \.self) { Text(Self.earlyName($0)).tag($0) }
+                // the value keeps its width, the long label wraps instead
+                LabeledContent {
+                    Picker("Early reminder", selection: early) {
+                        Text("None").tag(0)
+                        ForEach([5, 10, 15, 30, 60, 120, 1440], id: \.self) { Text(Self.earlyName($0)).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
                 } label: { Label("Early reminder", systemImage: "bell") }
                 .disabled(task.remindDate == nil)
             }

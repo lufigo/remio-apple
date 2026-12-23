@@ -16,6 +16,31 @@ struct ShareListView: View {
     private var isOwner: Bool { model.extras.owner(of: list.id) == model.userId }
 
     var body: some View {
+        content
+            .task { await model.loadMembers(list.id) }
+            .task(id: query) {
+                try? await Task.sleep(for: .milliseconds(300))
+                found = await model.searchPeople(query)
+            }
+            .confirmationDialog("Leave the list? Its tasks disappear from this device.", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Leave List", role: .destructive) {
+                    guard let me = model.userId else { return }
+                    run { try await model.removeMember(me, from: list.id); dismiss() }
+                }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if os(macOS)
+        MacShareList(list: list, query: $query, found: found, error: error, leaving: $leaving,
+                     add: { p in run { try await model.addMember(p, to: list.id); query = "" } },
+                     remove: { id in run { try await model.removeMember(id, from: list.id) } })
+        #else
+        iosContent
+        #endif
+    }
+
+    private var iosContent: some View {
         NavigationStack {
             List {
                 Section("Members") {
@@ -58,17 +83,6 @@ struct ShareListView: View {
             .navigationTitle(Text(verbatim: list.name))
             .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .task { await model.loadMembers(list.id) }
-            .task(id: query) {
-                try? await Task.sleep(for: .milliseconds(300))
-                found = await model.searchPeople(query)
-            }
-            .confirmationDialog("Leave the list? Its tasks disappear from this device.", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Leave List", role: .destructive) {
-                    guard let me = model.userId else { return }
-                    run { try await model.removeMember(me, from: list.id); dismiss() }
-                }
-            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -86,6 +100,14 @@ struct TrashView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        #if os(macOS)
+        MacTrashList()
+        #else
+        iosBody
+        #endif
+    }
+
+    private var iosBody: some View {
         List {
             ForEach(model.extras.trash) { item in
                 HStack {
@@ -120,7 +142,8 @@ struct SearchResultsView: View {
         List(selection: $selection) {
             ForEach(hits) { t in
                 TaskRow(task: t, list: model.library.list(t.listId), subtasks: model.library.subtaskCount[t.id], today: model.library.today,
-                        tags: model.extras.tags(of: t.id, in: t.listId))
+                        tags: model.extras.tags(of: t.id, in: t.listId),
+                        highlight: platformMac ? query.split(whereSeparator: \.isWhitespace).map(String.init) : [])
                     .tag(t.parentId ?? t.id)
             }
         }

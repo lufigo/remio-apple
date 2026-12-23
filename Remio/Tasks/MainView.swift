@@ -357,13 +357,13 @@ struct SidebarView: View {
         .refreshable { model.syncNow() }
         .sheet(isPresented: $account) { AccountView(me: me) }
         .sheet(isPresented: $newList) {
-            ListEditor(list: nil) { name, color in
-                if let id = model.createList(name: name, color: color) { destination = .list(id) }
+            ListEditor(list: nil) { name, color, icon in
+                if let id = model.createList(name: name, color: color, icon: icon) { destination = .list(id) }
             }
         }
         .sheet(item: $sharing) { ShareListView(list: $0) }
         .sheet(item: $editing) { list in
-            ListEditor(list: list) { name, color in model.updateList(list, name: name, color: color) }
+            ListEditor(list: list) { name, color, icon in model.updateList(list, name: name, color: color, icon: icon) }
         }
     }
 }
@@ -417,30 +417,43 @@ struct ListRow: View {
 
     var body: some View {
         HStack(spacing: platformMac ? 8 : 12) {
+            #if os(macOS)
+            ListBadge(color: list.color, icon: list.icon, size: icon)
+            #else
             Image(systemName: "list.bullet")
                 .font(.system(size: icon * 0.46, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: icon, height: icon)
                 .background(Color(hex: list.color), in: .circle)
                 .accessibilityHidden(true)
+            #endif
             Text(verbatim: list.name).lineLimit(1)
             if shared { Image(systemName: "person.2.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel(Text("Shared")) }
             Spacer()
             Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
         }
     }
+
 }
 
-/// New list or edit: name and colour (artifact NovySeznam). Tabler icons come with step 6.
+/// New list or edit: name and colour (artifact NovySeznam); the Mac also picks the icon (MacListEditor).
 struct ListEditor: View {
     @Environment(\.dismiss) private var dismiss
     let list: TaskList?
-    let save: (String, String) -> Void
+    let save: (String, String, String?) -> Void
     @State private var name = ""
     @State private var color = listColors[0]
     @FocusState private var focused: Bool
 
     var body: some View {
+        #if os(macOS)
+        MacListEditor(list: list, save: save)
+        #else
+        iosBody
+        #endif
+    }
+
+    private var iosBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -490,7 +503,7 @@ struct ListEditor: View {
 
     private func done() {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        save(name, color)
+        save(name, color, list?.icon)
         dismiss()
     }
 }
