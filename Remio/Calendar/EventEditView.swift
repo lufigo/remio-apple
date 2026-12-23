@@ -36,6 +36,8 @@ struct EventEditView: View {
     @State private var original = Form()
     @State private var loaded = false
     @State private var alarmsTouched = false
+    /// The alerts of the other kind (timed or all-day), so switching back loses nothing.
+    @State private var otherAlarms: Set<Int>?
     @State private var confirmDiscard = false
     @State private var askScope = false
     @FocusState private var titleFocused: Bool
@@ -55,7 +57,7 @@ struct EventEditView: View {
                     TextField("Video Call", text: $form.video).keyboard(.url).capitalization(.never).autocorrectionDisabled()
                 }
                 Section {
-                    Toggle("All-day", isOn: $form.allDay)
+                    Toggle("All-day", isOn: allDayBinding)
                     DatePicker("Starts", selection: startBinding, displayedComponents: form.allDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: form.allDay ? .date : [.date, .hourAndMinute])
                     if let tz = occ?.startTz, tz != TimeZone.current.identifier, !form.allDay {
@@ -146,12 +148,8 @@ struct EventEditView: View {
                 Button("Save for All Events") { apply(.all) }
                 Button("Cancel", role: .cancel) {}
             }
-            .onChange(of: form.allDay) { _, allDay in
-                if !alarmsTouched, let c = model.cal.calMap[form.calendarId] { form.alarms = Set(allDay ? c.defaultAlarms.allDay : c.defaultAlarms.timed) }
-                if !allDay, form.end <= form.start { form.end = form.start.addingTimeInterval(3600) }
-            }
             .onChange(of: form.calendarId) { _, id in
-                if isNew, !alarmsTouched, let c = model.cal.calMap[id] { form.alarms = Set(form.allDay ? c.defaultAlarms.allDay : c.defaultAlarms.timed) }
+                if isNew, !alarmsTouched, let c = model.cal.calMap[id] { form.alarms = Set(form.allDay ? c.defaultAlarms.allDay : c.defaultAlarms.timed); otherAlarms = nil }
             }
             .onAppear(perform: load)
         }
@@ -173,6 +171,22 @@ struct EventEditView: View {
         Binding { form.start } set: { new in
             form.end = form.end.addingTimeInterval(new.timeIntervalSince(form.start))
             form.start = new
+        }
+    }
+
+    /// Offsets of a timed event mean nothing on an all-day one (and back), so the calendar's defaults of the new kind
+    /// replace them; alerts that were removed stay removed. A binding, not onChange: loading an event must not do this.
+    private var allDayBinding: Binding<Bool> {
+        Binding { form.allDay } set: { allDay in
+            guard allDay != form.allDay else { return }
+            let d = model.cal.calMap[form.calendarId]?.defaultAlarms
+            let timed = Set(d?.timed ?? []), days = Set(d?.allDay ?? [])
+            let removed = form.alarms.isEmpty && !(allDay ? timed : days).isEmpty
+            let next = otherAlarms ?? (removed ? [] : (allDay ? days : timed))
+            otherAlarms = form.alarms
+            form.alarms = next
+            form.allDay = allDay
+            if !allDay, form.end <= form.start { form.end = form.start.addingTimeInterval(3600) }
         }
     }
 
