@@ -248,9 +248,29 @@ public struct NoteEdits {
 
     /// Switches a mark on over the range, or off when all its text already has it. Code blocks have no marks.
     public func toggle(_ mark: NoteMark, _ location: Int, _ length: Int) {
-        guard length > 0 else { return }
+        let pieces = pieces(mark.rawValue, location, length)
+        guard !pieces.isEmpty else { return }
+        format(pieces, mark.rawValue, pieces.allSatisfy { $0.value != nil } ? .null : .object([:]))
+    }
+
+    /// Links the range to `href`, nil takes its links away.
+    public func setLink(_ href: String?, _ location: Int, _ length: Int) {
+        format(pieces("link", location, length), "link", href.map { .object(["href": .string($0)]) } ?? .null)
+    }
+
+    /// The address of the first link in the range.
+    public func link(_ location: Int, _ length: Int) -> String? {
+        for piece in pieces("link", location, length) {
+            if case .object(let o)? = piece.value, let href = o["href"]?.string { return href }
+        }
+        return nil
+    }
+
+    /// The text runs under the range (none in code), each with its value of the mark.
+    private func pieces(_ mark: String, _ location: Int, _ length: Int) -> [(path: [Int], from: Int, len: Int, value: JSONValue?)] {
+        guard length > 0 else { return [] }
         let f = flow()
-        var pieces: [(path: [Int], from: Int, len: Int, has: Bool)] = []
+        var pieces: [(path: [Int], from: Int, len: Int, value: JSONValue?)] = []
         for p in f.paras where p.isText && p.block != .code {
             let from = max(location - p.start, 0), to = min(location + length - p.start, p.length)
             guard from < to else { continue }
@@ -259,16 +279,18 @@ public struct NoteEdits {
                 for r in part.runs {
                     let end = pos + (r.text as NSString).length
                     let s = max(pos, from), e = min(end, to)
-                    if s < e { pieces.append((p.path + [part.index], s - part.start, e - s, r.marks[mark.rawValue] != nil)) }
+                    if s < e { pieces.append((p.path + [part.index], s - part.start, e - s, r.marks[mark])) }
                     pos = end
                 }
             }
         }
-        guard !pieces.isEmpty else { return }
-        let value: JSONValue = pieces.allSatisfy(\.has) ? .null : .object([:])
+        return pieces
+    }
+
+    private func format(_ pieces: [(path: [Int], from: Int, len: Int, value: JSONValue?)], _ mark: String, _ value: JSONValue) {
         for piece in pieces {
             try? doc.textFormat(fragment: Self.frag, path: u(piece.path), offset: UInt32(piece.from), len: UInt32(piece.len),
-                                marks: attrs([mark.rawValue: value]))
+                                marks: attrs([mark: value]))
         }
     }
 

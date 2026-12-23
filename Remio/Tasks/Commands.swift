@@ -34,10 +34,18 @@ extension FocusedValues {
     @Entry var notesSearch: (() -> Void)?
     /// New Note of the notes list on screen: File › New makes a note there instead of a task (Mac, iPad keyboard).
     @Entry var newNote: (() -> Void)?
+    /// File › Import Markdown… and Export… for the notes on screen (Mac).
+    @Entry var noteFiles: NoteFileActions?
     /// Search Everywhere on iPad (⌘K); the Mac has it in MacCommands.
     @Entry var searchEverywhere: ((SearchPlace?) -> Void)?
     /// What the screen shows, for the narrowed scope of Search Everywhere.
     @Entry var searchPlace: SearchPlace?
+}
+
+/// A nil action greys its menu item out.
+struct NoteFileActions {
+    var importMarkdown: (() -> Void)?
+    var export: (() -> Void)?
 }
 
 struct RemioCommands: Commands {

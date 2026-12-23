@@ -326,6 +326,9 @@ final class PassThroughLabel: NSTextField {
 
 struct NoteFormatPopover: View {
     let controller: NoteEditorController
+    /// The address being typed for the selection; nil while the field is closed.
+    @State private var address: String?
+    @FocusState private var addressFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -334,6 +337,13 @@ struct NoteFormatPopover: View {
                 mark(.italic, Text(verbatim: "I").italic(), "Italic")
                 mark(.underline, Text(verbatim: "U").underline(), "Underline")
                 mark(.strike, Text(verbatim: "S").strikethrough(), "Strikethrough")
+                linkButton
+            }
+            if address != nil {
+                TextField("Web address", text: Binding(get: { address ?? "" }, set: { address = $0 }))
+                    .textFieldStyle(.roundedBorder)
+                    .focused($addressFocused)
+                    .onSubmit(link)
             }
             Divider()
             VStack(spacing: 0) {
@@ -362,6 +372,30 @@ struct NoteFormatPopover: View {
                 .keyboardShortcut(.cancelAction)
                 .hidden()
         }
+    }
+
+    /// Takes a link away, or opens the field for an address; greyed out with nothing selected (MacPoznamkyStyly).
+    private var linkButton: some View {
+        let on = controller.selectionLink != nil
+        return Button {
+            if on { controller.setLink(nil) } else { address = ""; addressFocused = true }
+        } label: {
+            Image(systemName: "link").font(.title3).frame(maxWidth: .infinity, minHeight: 30)
+                .background(on ? Color.accentColor.opacity(0.2) : Color.tertiaryFill.opacity(0.5), in: .rect(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .disabled(controller.selectionLength == 0)
+        .help(Text(on ? "Remove Link" : "Add Link"))
+        .accessibilityLabel(Text(on ? "Remove Link" : "Add Link"))
+    }
+
+    /// Only web and mail addresses; "example.com" means https.
+    private func link() {
+        var text = (address ?? "").trimmingCharacters(in: .whitespaces)
+        if !text.isEmpty, !text.contains(":") { text = "https://" + text }
+        guard let url = URL(string: text), ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return }
+        controller.setLink(url.absoluteString)
+        address = nil
     }
 
     private func mark(_ m: NoteMark, _ label: Text, _ name: LocalizedStringKey) -> some View {

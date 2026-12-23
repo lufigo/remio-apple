@@ -18,7 +18,7 @@ struct NoteInfoView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            container {
                 if panel {
                     HStack {
                         Text("Information").font(.title3.bold())
@@ -32,12 +32,17 @@ struct NoteInfoView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                 }
-                Section("Properties") {
+                NoteCard("Properties") {
                     ForEach(extras.shown) { d in
                         PropertyRow(def: d, value: extras.values[d.id], extras: extras, store: store, editable: editable)
                             .swipeActions {
                                 if editable { Button("Remove", systemImage: "minus.circle", role: .destructive) { extras.remove(d.id) } }
                             }
+                            #if os(macOS)
+                            .contextMenu {
+                                if editable { Button("Remove", systemImage: "minus.circle", role: .destructive) { extras.remove(d.id) } }
+                            }
+                            #endif
                     }
                     if extras.shown.isEmpty && !editable {
                         Text("No properties").foregroundStyle(.secondary)
@@ -54,13 +59,19 @@ struct NoteInfoView: View {
                         } label: {
                             Label("Add Property", systemImage: "plus")
                         }
+                        #if os(macOS)
+                        // a row of the card in the accent colour, not a button with an arrow (MacPoznamkyInformace)
+                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                        .foregroundStyle(Color.accentColor)
+                        #endif
                         .disabled(extras.unused.isEmpty && extras.collectionId == nil)
                     }
                 }
                 if !extras.refs.notes.isEmpty || !extras.refs.tasks.isEmpty {
-                    Section("Links") {
+                    NoteCard("Links") {
                         ForEach(extras.refs.notes, id: \.id) { r in
                             Button { open(r.id) } label: { Label(displayTitle(r.title), systemImage: "doc.text") }
+                                .cardButton()
                         }
                         ForEach(extras.refs.tasks, id: \.id) { r in
                             let state = extras.taskStates[r.id]
@@ -74,9 +85,10 @@ struct NoteInfoView: View {
                     }
                 }
                 if let backlinks = extras.info?.backlinks, !backlinks.isEmpty {
-                    Section(macPanel ? "Links Here" : "Backlinks") {
+                    NoteCard(macPanel ? "Links Here" : "Backlinks") {
                         ForEach(backlinks) { b in
                             Button { open(b.id) } label: { Label(displayTitle(b.title), systemImage: "doc.text") }
+                                .cardButton()
                         }
                     }
                 }
@@ -141,6 +153,18 @@ struct NoteInfoView: View {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+
+    /// The Mac's inspector is a column of cards (MacPoznamkyInformace), the iPhone and iPad keep their grouped list.
+    @ViewBuilder private func container(@ViewBuilder _ content: () -> some View) -> some View {
+        #if os(macOS)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) { content() }.padding(12)
+        }
+        .background(EK.ground)
+        #else
+        List { content() }
+        #endif
     }
 
     /// The Mac's inspector: a footer instead of the History section and the dates (MacPoznamky).
@@ -226,11 +250,20 @@ private struct PropertyRow: View {
     let editable: Bool
 
     var body: some View {
+        #if os(macOS)
+        HStack(spacing: 8) {
+            Image(systemName: NoteInfoView.symbol(def.type)).frame(width: 16).accessibilityHidden(true)
+            Text(verbatim: def.name).lineLimit(1)
+            Spacer(minLength: 8)
+            editor.disabled(!editable).textFieldStyle(.plain).fixedSize(horizontal: ["date", "checkbox", "select", "multi", "user", "note"].contains(def.type), vertical: false)
+        }
+        #else
         LabeledContent {
             editor.disabled(!editable)
         } label: {
             Label(def.name, systemImage: NoteInfoView.symbol(def.type))
         }
+        #endif
     }
 
     @ViewBuilder private var editor: some View {
@@ -311,6 +344,40 @@ private struct PropertyRow: View {
     }
 }
 
+/// A group of the information: a section of the list, on the Mac a card under its heading.
+struct NoteCard<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        EKGroup(heading: title) {
+            ForEach(subviews: content) { row in
+                EKRow { row }
+            }
+        }
+        #else
+        Section(title) { content }
+        #endif
+    }
+}
+
+extension View {
+    /// A button that is a row of a card on the Mac.
+    @ViewBuilder func cardButton() -> some View {
+        #if os(macOS)
+        buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading)
+        #else
+        self
+        #endif
+    }
+}
+
 /// A text field that writes its value when the user is done with it (Return or leaving the field), not per letter.
 private struct CommitField: View {
     let initial: String
@@ -339,15 +406,59 @@ private struct NewPropertySheet: View {
     @State private var name = ""
     @State private var type = "text"
     @State private var saving = false
+    private static let types = ["text", "number", "date", "checkbox", "url", "user", "note"]
 
-    var body: some View { content.macSheet() }
+    private func add() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !saving else { return }
+        saving = true
+        Task {
+            await extras.create(name: name, type: type)
+            dismiss()
+        }
+    }
+
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "New Property", width: 300) {
+            EKGroup {
+                TextField("Property Name", text: $name).textFieldStyle(.plain)
+                    .padding(.horizontal, 10).frame(minHeight: 34)
+                    .onSubmit(add)
+                EKRow {
+                    Text("Type")
+                    Spacer()
+                    Picker("Type", selection: $type) {
+                        ForEach(Self.types, id: \.self) { t in
+                            Label { Text(NoteInfoView.typeName(t)) } icon: { Image(systemName: NoteInfoView.symbol(t)) }.tag(t)
+                        }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+            }
+            Text("Choices for select properties are set up in the web app.").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Add", action: add).keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || saving)
+        }
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {
             Form {
                 TextField("Property Name", text: $name)
                 Picker("Type", selection: $type) {
-                    ForEach(["text", "number", "date", "checkbox", "url", "user", "note"], id: \.self) { t in
+                    ForEach(Self.types, id: \.self) { t in
                         Label { Text(NoteInfoView.typeName(t)) } icon: { Image(systemName: NoteInfoView.symbol(t)) }.tag(t)
                     }
                 }
@@ -358,13 +469,7 @@ private struct NewPropertySheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        saving = true
-                        Task {
-                            await extras.create(name: name, type: type)
-                            dismiss()
-                        }
-                    }
+                    Button("Add", action: add)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || saving)
                 }
             }
@@ -416,7 +521,42 @@ struct NoteLinkPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View { content.macSheet() }
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "Link to Note", width: 310) {
+            MacPickerSearch(query: $query) { if let first = items.first { choose(first) } }
+            if items.isEmpty {
+                Text("Nothing found").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            } else {
+                MacPickerRows {
+                    ForEach(items, id: \.id) { n in
+                        MacPickerRow { choose(n) } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: displayTitle(n.title)).lineLimit(1)
+                                if let loc = n.location { Text(verbatim: loc).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                        }
+                    }
+                }
+            }
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+
+    private func choose(_ n: NoteListItem) {
+        pick(n.id, n.title)
+        dismiss()
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {
@@ -457,7 +597,44 @@ struct MentionPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View { content.macSheet() }
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "Mention", width: 300) {
+            MacPickerSearch(query: $query) { if let first = items.first { choose(first) } }
+            if items.isEmpty {
+                VStack(spacing: 4) {
+                    Text(query.isEmpty ? "Nobody to mention" : "Nothing found")
+                    if query.isEmpty { Text("Share the collection to mention people.").font(.caption) }
+                }
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            } else {
+                MacPickerRows {
+                    ForEach(items) { p in
+                        MacPickerRow { choose(p) } label: {
+                            PeerAvatar(name: p.displayName, color: NotePalette.color(for: p.userId), size: 26)
+                            Text(verbatim: p.displayName).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+
+    private func choose(_ p: NotePerson) {
+        pick(p)
+        dismiss()
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {

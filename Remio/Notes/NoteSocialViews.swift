@@ -64,6 +64,12 @@ final class NoteSocial {
         await loadVersions()
     }
 
+    /// The version's content as ProseMirror JSON (the Mac draws it with its formatting).
+    func document(of v: NoteVersion) async -> JSONValue? {
+        guard let d = try? await store.service.noteVersion(v.id) else { problem = Self.message("error"); return nil }
+        return d.doc
+    }
+
     func text(of v: NoteVersion) async -> String? {
         guard let d = try? await store.service.noteVersion(v.id) else { problem = Self.message("error"); return nil }
         return NoteVersionText.text(d.doc)
@@ -106,7 +112,7 @@ struct NoteCommentsSection: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        Section {
+        NoteCard("Comments") {
             let open = social.threads.filter { !$0.root.isResolved }
             let resolved = social.threads.filter(\.root.isResolved)
             ForEach(open) { t in thread(t) }
@@ -140,8 +146,9 @@ struct NoteCommentsSection: View {
                     .labelStyle(.iconOnly).font(.title3).buttonStyle(.plain).foregroundStyle(.tint)
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-        } header: {
-            Text("Comments")
+            #if os(macOS)
+            .textFieldStyle(.plain)
+            #endif
         }
         .task { await social.loadComments() }
     }
@@ -276,32 +283,12 @@ struct VersionRow: View {
 private struct NoteVersionView: View {
     let social: NoteSocial
     let version: NoteVersion
-    /// After a restore: the Mac closes its history sheet, iOS goes back.
-    var done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var text: String?
     @State private var confirm = false
 
     var body: some View {
-        #if os(macOS)
-        if done != nil {
-            // the Mac's history sheet: a header with Restore instead of a toolbar, which a sheet does not show
-            VStack(spacing: 0) {
-                HStack {
-                    Text(NoteDates.parse(version.createdAt)?.formatted(date: .abbreviated, time: .shortened) ?? "").font(.headline)
-                    Spacer()
-                    if social.canEdit { Button("Restore This Version…") { confirm = true } }
-                }
-                .padding(12)
-                Divider()
-                page
-            }
-        } else {
-            page
-        }
-        #else
         page
-        #endif
     }
 
     private var page: some View {
@@ -323,7 +310,7 @@ private struct NoteVersionView: View {
         }
         .confirmationDialog("Restore this version?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Restore") {
-                Task { if await social.restore(version) { if let done { done() } else { dismiss() } } }
+                Task { if await social.restore(version) { dismiss() } }
             }
         } message: {
             Text("The note will read as it did then, for everyone. Its current text is kept in the history.")
@@ -331,60 +318,6 @@ private struct NoteVersionView: View {
         .task { text = await social.text(of: version) }
     }
 }
-
-#if os(macOS)
-/// The Mac's history (MacPoznamkyHistorie): the versions on the left, the chosen one read-only on the right with
-/// Restore, Save Version Now under the list.
-struct MacNoteHistoryView: View {
-    let social: NoteSocial
-    let close: () -> Void
-    @State private var selected: NoteVersion.ID?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    List(selection: $selected) {
-                        if let versions = social.versions {
-                            if versions.isEmpty { Text("No saved versions yet").foregroundStyle(.secondary) }
-                            ForEach(versions) { VersionRow(version: $0).tag($0.id) }
-                        }
-                    }
-                    .overlay { if social.versions == nil { ProgressView() } }
-                    if social.canEdit {
-                        Divider()
-                        Button { Task { await social.saveVersion() } } label: {
-                            Label("Save Version Now", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
-                        }
-                        .padding(10)
-                    }
-                }
-                .frame(width: 240)
-                Divider()
-                if let v = social.versions?.first(where: { $0.id == selected }) {
-                    NoteVersionView(social: social, version: v, done: close).id(v.id)
-                } else {
-                    ContentUnavailableView("Choose a version", systemImage: "clock.arrow.circlepath")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            Divider()
-            HStack {
-                Text("Restoring first saves the current text as a version, nothing is lost.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Close", action: close).keyboardShortcut(.cancelAction)
-            }
-            .padding(12)
-        }
-        .frame(minWidth: 680, idealWidth: 760, minHeight: 440, idealHeight: 560)
-        .task {
-            await social.loadVersions()
-            if selected == nil { selected = social.versions?.first?.id }
-        }
-    }
-}
-#endif
 
 // MARK: task from text
 
@@ -395,7 +328,43 @@ struct TaskListPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View { content.macSheet() }
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "Make Task") {
+            EKGroup(heading: "New Task") {
+                EKRow {
+                    Image(systemName: "circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(verbatim: line).lineLimit(3)
+                }
+            }
+            if model.library.lists.isEmpty {
+                Text("Make a list in Reminders first.").foregroundStyle(.secondary)
+            } else {
+                MacPickerRows(heading: "Add to List") {
+                    ForEach(model.library.lists) { list in
+                        MacPickerRow {
+                            pick(list)
+                            dismiss()
+                        } label: {
+                            ListBadge(color: list.color, icon: list.icon, size: 18)
+                            Text(verbatim: list.name).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {

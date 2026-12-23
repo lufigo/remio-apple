@@ -46,6 +46,7 @@ struct MacCommands: Commands {
     @FocusedValue(\.selectedNote) private var selectedNote
     @FocusedValue(\.noteMenu) private var noteMenu
     @FocusedValue(\.noteHistory) private var noteHistory
+    @FocusedValue(\.noteFiles) private var noteFiles
     @FocusedValue(\.remioActions) private var actions
     @FocusedValue(\.noteEditor) private var editor
     @FocusedValue(\.notesInspector) private var notesInspector
@@ -70,6 +71,12 @@ struct MacCommands: Commands {
             .disabled(actions?.place == nil && selectedNote == nil)
             Divider()
             Button("Quick Entry…") { QuickEntry.shared.show() }
+            Divider()
+            Button("Import Markdown…") { noteFiles?.importMarkdown?() }
+                .disabled(noteFiles?.importMarkdown == nil)
+            Button("Export…") { noteFiles?.export?() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(noteFiles?.export == nil)
         }
         CommandGroup(before: .sidebar) {
             Button("Search Everywhere") { SearchEverywhere.shared.show(openWindow: openWindow, place: searchPlace) }
