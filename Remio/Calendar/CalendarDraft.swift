@@ -2,6 +2,8 @@ import RemioCore
 import SwiftUI
 #if os(iOS)
 import UIKit
+#else
+import AppKit
 #endif
 
 // Drawing a new event by dragging, as on the web: the pointer drags at once on the Mac and on iPad, a finger holds
@@ -15,6 +17,9 @@ struct CalDraft: Equatable {
     /// Minutes of the first and the last day (up to 1440); nil for an all-day event.
     var start: Int?
     var end: Int?
+    /// Typed in the Mac's popover before the whole editor was opened.
+    var location = ""
+    var video = ""
 
     static func days(_ a: String, _ b: String) -> CalDraft { CalDraft(first: min(a, b), last: max(a, b)) }
 
@@ -106,47 +111,119 @@ private struct SweepGesture: UIGestureRecognizerRepresentable {
 }
 #endif
 
-/// Title, calendar and Add, at the drawn event (WebKalNova); More Options opens the whole editor.
+/// Title, time, calendar and Add at the drawn event (A2MacNova); More Options opens the whole editor.
 struct QuickEventPopover: View {
+    #if os(macOS)
     @Environment(AppModel.self) private var model
     let draft: CalDraft
     let handlers: CalHandlers
     @State private var title = ""
     @State private var calendarId = ""
+    @State private var placing = false
     @FocusState private var focused: Bool
 
+    private var calendar: CalendarT? { model.cal.calMap[calendarId] }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField("New Event", text: $title)
-                .textFieldStyle(.plain).font(.headline)
-                .focused($focused)
+        VStack(alignment: .leading, spacing: 8) {
+            EKTitle(title: $title, color: calendar?.tint ?? EK.accent, focused: $focused)
                 .onSubmit { add() }
-            Text(draft.label).font(.callout).foregroundStyle(.secondary)
-            Picker("Calendar", selection: $calendarId) {
-                ForEach(model.cal.writable) { c in
-                    HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
+                .padding(.bottom, 4)
+            EKGroup {
+                EKRow {
+                    Image(systemName: "clock").foregroundStyle(EK.muted).accessibilityHidden(true)
+                    Text(verbatim: draft.allDay ? draft.label : days)
+                    Spacer(minLength: 8)
+                    if !draft.allDay {
+                        EKChip(date: time(start: true), time: true, label: "Starts")
+                        EKChip(date: time(start: false), time: true, label: "Ends")
+                    }
+                }
+                EKValueRow(label: "Calendar") {
+                    EKPopUp(value: calendar?.name ?? "", dot: calendar?.tint, label: "Calendar") {
+                        Picker("Calendar", selection: $calendarId) {
+                            ForEach(model.cal.writable) { c in Text(c.name).tag(c.id) }
+                        }
+                        .pickerStyle(.inline).labelsHidden()
+                    }
+                }
+                if placing {
+                    EKFieldRow(label: "Location", text: field(\.location), prompt: "Add Location")
+                    EKFieldRow(label: "Video Call", text: field(\.video), prompt: "Paste Link")
+                } else {
+                    Button { placing = true } label: { EKRow { EKActionLabel(icon: "mappin", title: "Add Location or Video Call") } }
+                        .buttonStyle(.plain)
                 }
             }
             HStack {
-                Button("More Options") { handlers.draft.wrappedValue = nil; handlers.more(draft, title, calendarId) }
+                Button("More Options") {
+                    let d = handlers.draft.wrappedValue ?? draft
+                    handlers.draft.wrappedValue = nil
+                    handlers.more(d, title, calendarId)
+                }
+                .buttonStyle(EKButtonStyle())
                 Spacer()
-                Button("Add") { add() }.keyboardShortcut(.defaultAction).disabled(calendarId.isEmpty)
+                Button("Add") { add() }.buttonStyle(EKButtonStyle(primary: true)).keyboardShortcut(.defaultAction).disabled(calendarId.isEmpty)
             }
+            .padding(.top, 4)
         }
+        .font(.system(size: NSFont.systemFontSize))
+        .foregroundStyle(EK.ink)
         .padding(14)
-        .frame(width: 300)
+        .frame(width: 310)
+        .background(EK.ground)
         .onAppear {
             calendarId = model.cal.calendar(preferred: model.me?.prefs?.defaultCalendarId)?.id ?? ""
+            placing = !draft.location.isEmpty || !draft.video.isEmpty
             focused = true
+        }
+    }
+
+    private var days: String {
+        draft.first == draft.last ? CalFormat.shortDay(draft.first) : "\(CalFormat.shortDay(draft.first)) – \(CalFormat.shortDay(draft.last))"
+    }
+
+    private func field(_ key: WritableKeyPath<CalDraft, String>) -> Binding<String> {
+        Binding { handlers.draft.wrappedValue?[keyPath: key] ?? draft[keyPath: key] } set: { handlers.draft.wrappedValue?[keyPath: key] = $0 }
+    }
+
+    /// The drawn start or end as a time of its day; a change moves the block in the grid.
+    private func time(start: Bool) -> Binding<Date> {
+        let day = start ? draft.first : draft.last
+        return Binding {
+            CalDay.date(day).addingTimeInterval(TimeInterval(((start ? draft.start : draft.end) ?? 0) * 60))
+        } set: { new in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: new)
+            let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            var d = draft
+            if start {
+                d.start = m
+                // the end stays after the start
+                if d.first == d.last, (d.end ?? 0) <= m { d.end = min(1440, m + 60) }
+            } else {
+                d.end = d.first == d.last ? max(m, (d.start ?? 0) + 5) : m
+            }
+            handlers.draft.wrappedValue = d
         }
     }
 
     private func add() {
         guard !calendarId.isEmpty else { return }
-        let name = title.trimmingCharacters(in: .whitespacesAndNewlines), w = draft.walls
-        let id = model.createEvent(calendarId: calendarId, fields: newEventFields(title: name, start: w.start, end: w.end, allDay: draft.allDay))
+        let d = handlers.draft.wrappedValue ?? draft
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines), w = d.walls
+        var fields = newEventFields(title: name, start: w.start, end: w.end, allDay: d.allDay)
+        for (key, value) in [("location", d.location), ("conference_url", d.video)] {
+            let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !v.isEmpty { fields[key] = .string(key == "conference_url" && !v.contains("://") ? "https://" + v : v) }
+        }
+        let id = model.createEvent(calendarId: calendarId, fields: fields)
         handlers.draft.wrappedValue = nil
         // without a title the event opens, so it can be named (as on the web)
         if name.isEmpty { model.awaitedEvent = id; model.eventToOpen = EventTarget(id: id, rid: nil) }
     }
+    #else
+    let draft: CalDraft
+    let handlers: CalHandlers
+    var body: some View { EmptyView() }
+    #endif
 }

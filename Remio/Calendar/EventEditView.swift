@@ -25,30 +25,84 @@ struct EventEditView: View {
         var travel = 0
         var url = ""
         var notes = ""
+        /// Attendees added, and those of the event removed; saved with the event (the Mac's editor).
+        var invites: [Invitee] = []
+        var uninvited: Set<String> = []
+        var removedGuests: Set<String> = []
     }
 
-    @Environment(AppModel.self) private var model
+    struct Invitee: Identifiable, Equatable {
+        /// The user's id, or the address of a guest invited by e-mail.
+        let id: String
+        let name: String
+        let email: Bool
+    }
+
+    @Environment(AppModel.self) var model
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
     /// Set in the Mac's inspector: Cancel and Done stand in a bar of the panel and close it (A2MacUprava).
     var onClose: (() -> Void)?
-    @State private var form = Form()
-    @State private var original = Form()
+    @State var form = Form()
+    @State var original = Form()
     @State private var loaded = false
-    @State private var alarmsTouched = false
+    @State var alarmsTouched = false
     /// The alerts of the other kind (timed or all-day), so switching back loses nothing.
     @State private var otherAlarms: Set<Int>?
     @State private var confirmDiscard = false
     @State private var askScope = false
-    @FocusState private var titleFocused: Bool
+    @FocusState var titleFocused: Bool
+    #if os(macOS)
+    /// The panel's row "Invite People" turned into its search field.
+    @State var inviting = false
+    @State var query = ""
+    @State var found: [Person] = []
+    @State var attendees: EventAttendees?
+    @State var mail: Invitations?
+    @FocusState var inviteFocused: Bool
+    #endif
 
-    private var occ: Occ? { if case .edit(let o) = mode { o } else { nil } }
+    var occ: Occ? { if case .edit(let o) = mode { o } else { nil } }
     private var isNew: Bool { occ == nil }
     private var dirty: Bool { form != original }
-    private var writable: [CalendarT] { model.cal.writable }
+    var writable: [CalendarT] { model.cal.writable }
     private var originalRule: String? { occ?.master.rrule }
 
     var body: some View {
+        editor
+        .interactiveDismissDisabled(dirty)
+        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { close() }
+            Button("Keep Editing", role: .cancel) {}
+        }
+        .confirmationDialog("This is a repeating event.", isPresented: $askScope, titleVisibility: .visible) {
+            // D-103: the narrowest first; a new repeat rule is for the series, not one occurrence
+            if form.preset == original.preset && form.ruleEnd == original.ruleEnd {
+                Button("Save for This Event Only") { apply(.this) }
+            }
+            Button("Save for Future Events") { apply(.following) }
+            Button("Save for All Events") { apply(.all) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .onChange(of: form.calendarId) { _, id in
+            if isNew, !alarmsTouched, let c = model.cal.calMap[id] { form.alarms = Set(form.allDay ? c.defaultAlarms.allDay : c.defaultAlarms.timed); otherAlarms = nil }
+        }
+        .onAppear(perform: load)
+    }
+
+    @ViewBuilder private var editor: some View {
+        #if os(macOS)
+        if isNew {
+            macWindow
+                .task(id: query) { await find() }
+                .task { mail = await model.invitations() }
+        } else {
+            macPanel
+                .task(id: query) { await find() }
+                .task { mail = await model.invitations() }
+                .task { await loadAttendees() }
+        }
+        #else
         NavigationStack {
             SwiftUI.Form {
                 Section {
@@ -122,52 +176,49 @@ struct EventEditView: View {
                     ToolbarItem(placement: .confirmationAction) { saveButton }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if onClose != nil {
-                    HStack {
-                        Text("Edit Event").font(.headline)
-                        Spacer()
-                        cancelButton
-                        saveButton.buttonStyle(.borderedProminent)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(.bar)
-                }
-            }
-            .interactiveDismissDisabled(dirty)
-            .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { close() }
-                Button("Keep Editing", role: .cancel) {}
-            }
-            .confirmationDialog("This is a repeating event.", isPresented: $askScope, titleVisibility: .visible) {
-                // D-103: the narrowest first; a new repeat rule is for the series, not one occurrence
-                if form.preset == original.preset && form.ruleEnd == original.ruleEnd {
-                    Button("Save for This Event Only") { apply(.this) }
-                }
-                Button("Save for Future Events") { apply(.following) }
-                Button("Save for All Events") { apply(.all) }
-                Button("Cancel", role: .cancel) {}
-            }
-            .onChange(of: form.calendarId) { _, id in
-                if isNew, !alarmsTouched, let c = model.cal.calMap[id] { form.alarms = Set(form.allDay ? c.defaultAlarms.allDay : c.defaultAlarms.timed); otherAlarms = nil }
-            }
-            .onAppear(perform: load)
         }
+        #endif
     }
 
+    /// Who may invite: Owner and Can edit in a calendar of remio's own kind (D-091).
+    var canInvite: Bool {
+        guard let c = model.cal.calMap[form.calendarId], c.kind == "local", model.cal.canEdit(c.id) else { return false }
+        return occ.map { model.cal.isMember($0) && model.cal.canEditOcc($0) } ?? true
+    }
+
+    #if os(macOS)
+    private func loadAttendees() async {
+        guard let o = occ, !o.ev.busy, model.cal.isMember(o) else { return }
+        do throws(APIError) { attendees = try await model.attendees(of: o) } catch { attendees = nil }
+    }
+
+    private func find() async {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { found = []; return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        let taken = Set(form.invites.map(\.id) + (attendees?.attendees.map(\.userId) ?? []).filter { !form.uninvited.contains($0) })
+        found = await model.searchPeople(q).filter { $0.id != model.userId && !taken.contains($0.id) }
+    }
+    #endif
+
+    func cancel() { if dirty { confirmDiscard = true } else { close() } }
+
+    var canSave: Bool { !form.title.trimmingCharacters(in: .whitespaces).isEmpty && !form.calendarId.isEmpty }
+
     private var cancelButton: some View {
-        Button("Cancel") { if dirty { confirmDiscard = true } else { close() } }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { cancel() }.keyboardShortcut(.cancelAction)
     }
 
     private var saveButton: some View {
         Button(isNew ? "Add" : "Done") { save() }
-            .disabled(form.title.trimmingCharacters(in: .whitespaces).isEmpty || form.calendarId.isEmpty)
+            .disabled(!canSave)
     }
 
     private func close() { if let onClose { onClose() } else { dismiss() } }
 
     /// The end moves with the start, keeping the length.
-    private var startBinding: Binding<Date> {
+    var startBinding: Binding<Date> {
         Binding { form.start } set: { new in
             form.end = form.end.addingTimeInterval(new.timeIntervalSince(form.start))
             form.start = new
@@ -176,7 +227,7 @@ struct EventEditView: View {
 
     /// Offsets of a timed event mean nothing on an all-day one (and back), so the calendar's defaults of the new kind
     /// replace them; alerts that were removed stay removed. A binding, not onChange: loading an event must not do this.
-    private var allDayBinding: Binding<Bool> {
+    var allDayBinding: Binding<Bool> {
         Binding { form.allDay } set: { allDay in
             guard allDay != form.allDay else { return }
             let d = model.cal.calMap[form.calendarId]?.defaultAlarms
@@ -190,7 +241,7 @@ struct EventEditView: View {
         }
     }
 
-    private var endKind: Binding<Int> {
+    var endKind: Binding<Int> {
         Binding {
             switch form.ruleEnd { case .never: 0; case .until: 1; case .count: 2 }
         } set: { k in
@@ -228,6 +279,8 @@ struct EventEditView: View {
             let cal = model.cal.calendar(preferred: calendarId ?? model.me?.prefs?.defaultCalendarId)
             f.calendarId = cal?.id ?? ""
             f.title = title
+            f.location = d.location
+            f.video = d.video
             f.allDay = d.allDay
             f.start = instantOf(d.walls.start, nil)
             f.end = d.allDay ? CalDay.date(d.last) : instantOf(d.walls.end, nil)
@@ -238,7 +291,7 @@ struct EventEditView: View {
         case .edit(let o):
             f.title = o.ev.title
             f.location = o.ev.location ?? ""
-            f.video = o.ev.conferenceUrl ?? ""
+            f.video = shownLink(o.ev.conferenceUrl ?? "")
             f.allDay = o.allDay
             if o.allDay {
                 f.start = CalDay.date(o.start)
@@ -257,6 +310,16 @@ struct EventEditView: View {
             original = f
             form = f
         }
+    }
+
+    /// The Mac shows an https link without its scheme (A2MacUprava) and puts it back on saving.
+    private func shownLink(_ s: String) -> String {
+        platformMac && s.hasPrefix("https://") ? String(s.dropFirst(8)) : s
+    }
+
+    private func typedLink(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return platformMac && !t.isEmpty && !t.contains("://") ? "https://" + t : t
     }
 
     /// A new event on today starts at the next half hour, on another day at 9:00.
@@ -298,7 +361,7 @@ struct EventEditView: View {
         return t.isEmpty ? .null : .string(t)
     }
 
-    private func save() {
+    func save() {
         guard let o = occ else { return create() }
         if o.recurring && !patch(o).isEmpty { askScope = true } else { apply(.this) }
     }
@@ -307,12 +370,13 @@ struct EventEditView: View {
         let (s, e) = walls()
         var f = newEventFields(title: form.title.trimmingCharacters(in: .whitespacesAndNewlines), start: s, end: e, allDay: form.allDay)
         f["location"] = text(form.location)
-        f["conference_url"] = text(form.video)
+        f["conference_url"] = text(typedLink(form.video))
         f["url"] = text(form.url)
         f["notes"] = .string(form.notes)
         if let r = rule(start: s) { f["rrule"] = .string(r) }
         if form.travel > 0, !form.allDay { f["travel_min"] = .number(Double(form.travel)) }
-        model.createEvent(calendarId: form.calendarId, fields: f, alarms: form.alarms.sorted(by: >))
+        let id = model.createEvent(calendarId: form.calendarId, fields: f, alarms: form.alarms.sorted(by: >))
+        if canInvite { invite(to: id, in: form.calendarId) }
         close()
     }
 
@@ -322,7 +386,7 @@ struct EventEditView: View {
         let t = form.title.trimmingCharacters(in: .whitespacesAndNewlines)
         if t != original.title { p["title"] = .string(t) }
         if form.location != original.location { p["location"] = text(form.location) }
-        if form.video != original.video { p["conference_url"] = text(form.video) }
+        if form.video != original.video { p["conference_url"] = text(typedLink(form.video)) }
         if form.url != original.url { p["url"] = text(form.url) }
         if form.notes != original.notes { p["notes"] = .string(form.notes) }
         if form.travel != original.travel { p["travel_min"] = form.travel > 0 ? .number(Double(form.travel)) : .null }
@@ -343,6 +407,19 @@ struct EventEditView: View {
         return p
     }
 
+    private func invite(to event: String, in calendar: String) {
+        for i in form.invites {
+            if i.email {
+                let model = model
+                Task {
+                    if let code = await model.inviteByEmail(i.id, event: event, calendar: calendar) { model.calendarNotice = guestErrorText(code) }
+                }
+            } else {
+                model.invite(i.id, event: event, calendar: calendar)
+            }
+        }
+    }
+
     private func apply(_ scope: SeriesScope) {
         guard let o = occ else { return }
         let p = patch(o)
@@ -352,7 +429,11 @@ struct EventEditView: View {
         let finish: @MainActor ([Edit], SeriesScope) -> Void = { edits, s in
             let target = followEdit(o, patch: p, edits: edits, scope: s).id
             if alarmsChanged { model.setAlarms(eventId: target, calendarId: o.master.calendarId, offsets: alarms) }
-            if let moveTo { model.moveEvent(o, to: moveTo, pending: edits) }
+            var event = target, calendar = o.master.calendarId
+            if let moveTo, let moved = model.moveEvent(o, to: moveTo, pending: edits) { event = moved; calendar = moveTo }
+            for user in form.uninvited { model.uninvite(user, from: o) }
+            for g in model.cal.guests(of: o.master.id) where form.removedGuests.contains(g.id) { model.removeGuest(g) }
+            invite(to: event, in: calendar)
         }
         if p.isEmpty { finish([], scope) } else { model.editOcc(o, p, scope: scope, then: finish) }
         close()

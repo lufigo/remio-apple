@@ -12,8 +12,9 @@ struct EventHeader: View {
         HStack(alignment: .top, spacing: 10) {
             RoundedRectangle(cornerRadius: 2).fill(o.tint).frame(width: 4).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(o.displayTitle).font(.title3.weight(.bold)).textSelection(.enabled)
-                Text(CalFormat.when(o)).font(.subheadline).foregroundStyle(.secondary)
+                // the Mac's sizes are the design's (.evh): 17 and 13
+                Text(o.displayTitle).font(platformMac ? .system(size: 17, weight: .bold) : .title3.weight(.bold)).textSelection(.enabled)
+                Text(verbatim: when).font(platformMac ? .system(size: 13) : .subheadline).foregroundStyle(.secondary)
                 if let tz = o.startTz, tz != TimeZone.current.identifier, !o.allDay {
                     Text("Time zone: \(tz)").font(.footnote).foregroundStyle(.secondary)
                 }
@@ -23,6 +24,12 @@ struct EventHeader: View {
             Spacer(minLength: 0)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The Mac parts the day from the hours of one day with a dot (A2MacPozvanka).
+    private var when: String {
+        guard platformMac, !o.allDay, daysOf(o).0 == daysOf(o).1 else { return CalFormat.when(o) }
+        return "\(CalFormat.dayHeader(daysOf(o).0)) · \(CalFormat.time(o.startAt))–\(CalFormat.time(o.endAt))"
     }
 }
 
@@ -34,8 +41,8 @@ struct EventRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(.secondary).frame(width: 20).accessibilityHidden(true)
+        HStack(spacing: platformMac ? 9 : 10) {
+            Image(systemName: icon).foregroundStyle(.secondary).frame(width: platformMac ? 15 : 20).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: title).lineLimit(3)
                 if let sub { Text(verbatim: sub).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
@@ -61,7 +68,7 @@ struct EventLinkRows: View {
 
     var body: some View {
         if let join = safeWebURL(o.ev.conferenceUrl) {
-            EventRow(icon: "video", title: String(localized: "Video call"), sub: join.absoluteString.replacingOccurrences(of: "https://", with: "")) {
+            EventRow(icon: "video", title: conferenceName(join), sub: join.absoluteString.replacingOccurrences(of: "https://", with: "")) {
                 Link("Join", destination: join).buttonStyle(.borderedProminent).controlSize(.small)
                     .accessibilityLabel(Text("Join Video Call"))
             }
@@ -91,7 +98,8 @@ struct EventInfoRows: View {
         if o.invite == nil {
             EventRow(icon: "calendar", title: o.cal.name) {
                 if o.cal.shared { Text("shared").font(.footnote).foregroundStyle(.secondary) }
-                CalDot(color: o.cal.tint)
+                // the Mac says it in words and the header's bar already has the colour (A2MacUdalost)
+                if !platformMac { CalDot(color: o.cal.tint) }
             }
         }
         if !o.ev.busy && !model.cal.canEditOcc(o) && o.invite == nil {
@@ -101,7 +109,13 @@ struct EventInfoRows: View {
         if alerts, !list.isEmpty {
             EventRow(icon: "bell", title: list.map { $0.offsetMin.map { CalFormat.alarm($0, allDay: o.allDay) } ?? $0.at ?? "" }.joined(separator: ", "))
         }
-        if let t = o.ev.travelMin, t > 0 { EventRow(icon: "car", title: String(localized: "Travel Time"), sub: CalFormat.duration(t)) }
+        if let t = o.ev.travelMin, t > 0 {
+            if platformMac {
+                EventRow(icon: "car", title: String(localized: "\(CalFormat.duration(t)) of travel time"))
+            } else {
+                EventRow(icon: "car", title: String(localized: "Travel Time"), sub: CalFormat.duration(t))
+            }
+        }
         if let r = CalFormat.repeatLabel(o.master) { EventRow(icon: "repeat", title: r) }
         if o.ev.transparency == "free" { EventRow(icon: "circle.dashed", title: String(localized: "Free")) }
         if o.ev.isPrivate { EventRow(icon: "lock", title: String(localized: "Private")) }
@@ -125,6 +139,26 @@ struct EventPopover: View {
                     cards(o)
                     ScrollView { cards(o) }
                 }
+                #if os(macOS)
+                HStack {
+                    if canEdit {
+                        Button { handlers.popover.wrappedValue = nil; handlers.edit(o) } label: {
+                            Label { Text("Edit") + Text(verbatim: " ⌘E").foregroundStyle(.secondary) } icon: { Image(systemName: "pencil") }
+                        }
+                        .keyboardShortcut("e", modifiers: .command)
+                        .buttonStyle(.bordered)
+                    }
+                    Spacer()
+                    Menu {
+                        Button("Show Details") { handlers.popover.wrappedValue = nil; handlers.details(o) }
+                        if canEdit, model.cal.isMember(o) {
+                            Button("Delete Event", role: .destructive) { handlers.popover.wrappedValue = nil; model.deleteOcc(o) }
+                        }
+                    } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel(Text("More"))
+                }
+                #else
                 HStack {
                     if canEdit {
                         Button("Edit", systemImage: "pencil") { handlers.popover.wrappedValue = nil; handlers.edit(o) }
@@ -139,6 +173,7 @@ struct EventPopover: View {
                     }
                 }
                 .buttonStyle(.bordered)
+                #endif
             }
             .font(.callout)
             .padding(14)
@@ -189,7 +224,9 @@ struct ResponseLabel: View {
 
     var body: some View {
         switch response {
-        case .accepted: Label("Accepted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .accepted:
+            Label("Accepted", systemImage: platformMac ? "checkmark" : "checkmark.circle.fill")
+                .foregroundStyle(platformMac ? Color.adaptive(light: "#1b7a37", dark: "#5fd07f") : .green)
         case .tentative: Label("Maybe", systemImage: "questionmark.circle").foregroundStyle(.secondary)
         case .declined: Label("Declined", systemImage: "xmark.circle").foregroundStyle(.secondary)
         case .needsAction: Label("No answer", systemImage: "clock").foregroundStyle(.secondary)

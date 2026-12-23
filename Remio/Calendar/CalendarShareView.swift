@@ -32,13 +32,18 @@ struct CalendarShareView: View {
     @State private var newPassword = ""
     @State private var passwordError: String?
     @State private var askDisconnect = false
+    #if os(macOS)
+    /// "Add Person" was clicked: the search shows in its place.
+    @State private var adding = false
+    @FocusState private var searching: Bool
+    #endif
 
     private var c: CalendarT? { model.cal.calMap[calendarId] }
     private var owner: Bool { c?.role == .owner }
 
     var body: some View {
         content
-        .macSheet(width: 660, height: 520)
+        .macSheet(width: 660, height: platformMac ? 500 : 520)
         .onAppear { name = c?.name ?? ""; color = c?.color ?? "" }
         .onDisappear(perform: saveLook)
         .task { await load() }
@@ -61,12 +66,21 @@ struct CalendarShareView: View {
     private func columns(_ c: CalendarT) -> some View {
         HStack(spacing: 0) {
             SideNav(items: parts(c), selected: $part) {
+                #if os(macOS)
+                HStack(spacing: 8) { CalDot(color: c.tint, size: 13); Text(c.name).font(.system(size: 14, weight: .bold)).lineLimit(1) }
+                    .padding(.horizontal, 9).padding(.top, 2).padding(.bottom, 12)
+                #else
                 HStack(spacing: 8) { CalDot(color: c.tint, size: 10); Text(c.name).font(.headline).lineLimit(1) }
                     .padding(8)
+                #endif
             }
             Divider()
+            #if os(macOS)
+            dialogs(macPage(c), c)
+            #else
             NavigationStack { page(c, all: false) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
         }
     }
 
@@ -79,7 +93,7 @@ struct CalendarShareView: View {
     }
 
     private func parts(_ c: CalendarT) -> [(item: Part, title: LocalizedStringKey, symbol: String)] {
-        var p: [(Part, LocalizedStringKey, String)] = [(.general, "General", "gearshape"), (.sharing, "Sharing", "person.2")]
+        var p: [(Part, LocalizedStringKey, String)] = [(.general, "General", platformMac ? "gear" : "gearshape"), (.sharing, "Sharing", "person.2")]
         if c.kind != "local" { p.append((.source, "Source", "server.rack")) }
         return p
     }
@@ -92,6 +106,10 @@ struct CalendarShareView: View {
 
     /// One part where the column picks it, all of them in one list on the iPhone.
     private func page(_ c: CalendarT, all: Bool) -> some View {
+        dialogs(form(c, all: all), c)
+    }
+
+    private func form(_ c: CalendarT, all: Bool) -> some View {
         Form {
             if all || part == .general {
                 if owner {
@@ -119,6 +137,10 @@ struct CalendarShareView: View {
         .navigationTitle(Text(all ? (owner ? "Sharing and Settings" : "Calendar Settings") : parts(c).first { $0.item == part }?.title ?? "General"))
         .titleMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+    }
+
+    private func dialogs(_ view: some View, _ c: CalendarT) -> some View {
+        view
         .confirmationDialog(Text("Leave “\(c.name)”?"), isPresented: $askLeave, titleVisibility: .visible) {
             Button("Leave Calendar", role: .destructive) { run { try await model.removeCalendarMember(model.userId ?? "", from: c.id) } }
             Button("Cancel", role: .cancel) {}
@@ -150,7 +172,7 @@ struct CalendarShareView: View {
                 Text("The events are read-only. You can copy them to a calendar of your own.").font(.footnote).foregroundStyle(.secondary)
                 if owner, let sub {
                     Picker("Refresh", selection: Binding(get: { sub.refreshMin }, set: { setRefresh($0) })) {
-                        ForEach(refreshChoices(sub), id: \.self) { Text(refreshLabel($0)).tag($0) }
+                        ForEach(refreshChoices(sub), id: \.self) { Text(Self.refreshLabel($0)).tag($0) }
                     }
                 }
                 lastSync(sub?.fetchedAt ?? c.syncedAt)
@@ -194,10 +216,12 @@ struct CalendarShareView: View {
     }
 
     private func refreshChoices(_ s: CalSubscription) -> [Int] {
-        [15, 30, 60, 180, 360, 720, 1440].filter { $0 >= (s.refreshMinMin ?? 15) || $0 == s.refreshMin } + ([15, 30, 60, 180, 360, 720, 1440].contains(s.refreshMin) ? [] : [s.refreshMin])
+        Self.refreshSteps.filter { $0 >= (s.refreshMinMin ?? 15) || $0 == s.refreshMin } + (Self.refreshSteps.contains(s.refreshMin) ? [] : [s.refreshMin])
     }
 
-    private func refreshLabel(_ m: Int) -> String {
+    static let refreshSteps = [15, 30, 60, 180, 360, 720, 1440]
+
+    static func refreshLabel(_ m: Int) -> String {
         if m >= 1440 && m % 1440 == 0 { return m == 1440 ? String(localized: "Once a day") : String(localized: "Every \(m / 1440) days") }
         if m >= 60 && m % 60 == 0 { return m == 60 ? String(localized: "Every hour") : String(localized: "Every \(m / 60) hours") }
         return String(localized: "Every \(m) minutes")
@@ -385,6 +409,259 @@ struct CalendarShareView: View {
             if !feed.enabled { Text("A secret link to subscribe to the calendar in another app. Anyone who has it can see the calendar.") }
         }
     }
+
+    // MARK: the Mac's parts (A2MacNastaveni, A2MacSdileni, A2MacZdroj)
+
+    #if os(macOS)
+    private func macPage(_ c: CalendarT) -> some View {
+        MacSheetPage(title: Text(parts(c).first { $0.item == part }?.title ?? "General")) {
+            switch part {
+            case .general: macGeneral(c)
+            case .sharing: macSharing(c)
+            case .source: macSource(c)
+            }
+            if let error {
+                MacFootnote(text: Text(verbatim: error), color: .red)
+            }
+        } footer: {
+            Button("Done") { dismiss() }.buttonStyle(EKButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+        }
+        .onExitCommand { dismiss() }
+    }
+
+    @ViewBuilder private func macGeneral(_ c: CalendarT) -> some View {
+        if owner {
+            EKGroup {
+                EKFieldRow(label: "Title", text: $name, prompt: "")
+                EKValueRow(label: "Color") { CalColorPicker(color: $color) }
+            }
+        }
+        if c.role != .busy {
+            EKGroup(heading: "Just for Me · New Events") {
+                EKValueRow(label: "Reminder") {
+                    MacAlarmPopUp(value: c.defaultAlarms.timed.first, allDay: false, label: "Reminder") {
+                        model.setDefaultAlarms(c, timed: $0, allDay: c.defaultAlarms.allDay.first)
+                    }
+                }
+                EKValueRow(label: "All-Day Events") {
+                    MacAlarmPopUp(value: c.defaultAlarms.allDay.first, allDay: true, label: "All-Day Events") {
+                        model.setDefaultAlarms(c, timed: c.defaultAlarms.timed.first, allDay: $0)
+                    }
+                }
+            }
+        }
+        if c.shared {
+            EKGroup {
+                EKValueRow(label: "Notify Me About Changes from Others") {
+                    Toggle("Notify Me About Changes from Others", isOn: Binding(get: { c.notifyChanges }, set: { model.setNotifyChanges(c, $0) }))
+                        .toggleStyle(.switch).controlSize(.small).labelsHidden().tint(EK.accent)
+                }
+            }
+        }
+        if owner {
+            // to the trash with Undo, no question first (D-042)
+            EKGroup { macAction("trash", "Delete Calendar…", destructive: true) { model.deleteCalendar(c) } }
+        }
+    }
+
+    /// A blue row that does something, or a red one that takes something away.
+    private func macAction(_ icon: String, _ title: LocalizedStringKey, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            EKRow {
+                HStack(spacing: 9) {
+                    Image(systemName: icon).frame(width: 15).accessibilityHidden(true)
+                    Text(title)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(destructive ? Color.adaptive(light: "#b3261e", dark: "#ff7b72") : EK.accent)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func macSharing(_ c: CalendarT) -> some View {
+        VStack(spacing: 5) {
+            EKGroup(heading: "Members") {
+                if members == nil { ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: EK.row) }
+                ForEach(members ?? []) { m in macMemberRow(m) }
+                if owner {
+                    if adding {
+                        EKRow {
+                            Image(systemName: "magnifyingglass").foregroundStyle(EK.muted).accessibilityHidden(true)
+                            TextField(text: $query, prompt: Text("Find People").foregroundStyle(EK.muted)) { Text("Find People") }
+                                .textFieldStyle(.plain).labelsHidden().autocorrectionDisabled()
+                                .focused($searching)
+                                .onAppear { searching = true }
+                        }
+                        EKValueRow(label: "Role for New Members") {
+                            macRolePopUp(role, label: "Role for New Members") { role = $0 }
+                        }
+                        ForEach(found ?? []) { p in
+                            EKRow {
+                                Text(verbatim: p.displayName).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Button("Invite") { run { try await model.addCalendarMember(p, role: role, to: c.id); query = ""; adding = false; await load() } }
+                                    .buttonStyle(EKButtonStyle(height: 22))
+                            }
+                        }
+                        if found?.isEmpty == true { EKRow { Text("No one found").foregroundStyle(EK.muted) } }
+                    } else {
+                        macAction("plus", "Add Person") { adding = true }
+                    }
+                } else if c.role != .owner {
+                    macAction("rectangle.portrait.and.arrow.right", "Leave Calendar", destructive: true) { askLeave = true }
+                }
+            }
+            if owner { MacFootnote(text: Text("Can edit changes events. Can view sees details. Busy sees times without titles.")) }
+        }
+        if owner, let feed, feed.available { macIcs(feed) }
+    }
+
+    private func macMemberRow(_ m: CalMember) -> some View {
+        EKRow {
+            Group { if m.userId == model.userId { Text("\(m.displayName) (you)") } else { Text(verbatim: m.displayName) } }.lineLimit(1)
+            Spacer(minLength: 8)
+            if m.role == "owner" {
+                Text("Owner").foregroundStyle(EK.muted)
+            } else if owner {
+                macRolePopUp(CalRole.of(m.role), label: "Role: \(m.displayName)") { setRole(m, $0) }
+                Button { run { try await model.removeCalendarMember(m.userId, from: calendarId); await load() } } label: {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(EK.muted)
+                        .frame(width: 22, height: 22).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Remove \(m.displayName)"))
+            } else {
+                Text(macRoleTitle(CalRole.of(m.role))).foregroundStyle(EK.muted)
+            }
+        }
+    }
+
+    private func macRoleTitle(_ r: CalRole) -> LocalizedStringResource { r == .write ? "Can Edit" : roleTitle(r) }
+
+    private func macRolePopUp(_ value: CalRole, label: LocalizedStringKey, set: @escaping (CalRole) -> Void) -> some View {
+        EKPopUp(value: String(localized: macRoleTitle(value)), label: label) {
+            Picker(label, selection: Binding(get: { value }, set: { set($0) })) {
+                ForEach([CalRole.write, .read, .busy], id: \.self) { Text(macRoleTitle($0)).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        }
+    }
+
+    @ViewBuilder private func macIcs(_ feed: IcsFeed) -> some View {
+        EKGroup {
+            if let fresh, let url = fresh.url {
+                EKRow { Text(verbatim: url).font(.system(size: 11, design: .monospaced)).textSelection(.enabled) }
+                EKRow { Text("You can see the address only now, the server does not keep it. Copy it.").font(.system(size: 11)).foregroundStyle(EK.muted) }
+                macAction(copied ? "checkmark" : "doc.on.doc", copied ? "Copied" : "Copy Link") { copy(url) }
+                if let w = fresh.webcalUrl.flatMap(URL.init(string:)) {
+                    Link(destination: w) { EKRow { EKActionLabel(icon: "calendar.badge.plus", title: "Subscribe in a Calendar App") } }
+                        .buttonStyle(.plain)
+                }
+            }
+            EKRow {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("ICS Link")
+                    if !feed.enabled {
+                        Text("For subscribing in another app. Anyone who has it can see the calendar.")
+                            .font(.system(size: 11)).foregroundStyle(EK.muted)
+                    }
+                }
+                Spacer(minLength: 8)
+                if !feed.enabled {
+                    Button { issue("full") } label: { Label("Create Link", systemImage: "link") }.buttonStyle(EKButtonStyle())
+                }
+            }
+            if feed.enabled {
+                EKValueRow(label: "Detail") {
+                    EKPopUp(value: feed.detail == "busy" ? String(localized: "Busy times only") : String(localized: "Full events"), label: "Detail") {
+                        Picker("Detail", selection: Binding(get: { feed.detail ?? "full" }, set: { setDetail($0) })) {
+                            Text("Full events").tag("full")
+                            Text("Busy times only").tag("busy")
+                        }
+                        .pickerStyle(.inline).labelsHidden()
+                    }
+                }
+                EKValueRow(label: "Last Fetched") {
+                    Text(feed.fetchedAt.flatMap(parseInstant).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "never yet"))
+                        .foregroundStyle(EK.muted)
+                }
+                macAction("arrow.triangle.2.circlepath", "Replace Link…") { askReplace = true }
+                macAction("xmark.circle", "Turn Link Off", destructive: true) { stop() }
+            }
+        }
+    }
+
+    @ViewBuilder private func macSource(_ c: CalendarT) -> some View {
+        let syncs = c.kind != "holidays" && (owner || (c.kind == "caldav" && c.role == .write))
+        EKGroup(heading: "Source") {
+            switch c.kind {
+            case "holidays":
+                EKRow { Text("Made by remio, they update on their own and cannot be edited.").foregroundStyle(EK.muted) }
+            case "subscription":
+                if let url = sub?.url {
+                    EKRow { Text(verbatim: url).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).lineLimit(3) }
+                }
+                EKRow { Text("The events are read-only. You can copy them to a calendar of your own.").foregroundStyle(EK.muted) }
+                if owner, let sub {
+                    EKValueRow(label: "Refresh") {
+                        EKPopUp(value: Self.refreshLabel(sub.refreshMin), label: "Refresh") {
+                            Picker("Refresh", selection: Binding(get: { sub.refreshMin }, set: { setRefresh($0) })) {
+                                ForEach(refreshChoices(sub), id: \.self) { Text(Self.refreshLabel($0)).tag($0) }
+                            }
+                            .pickerStyle(.inline).labelsHidden()
+                        }
+                    }
+                }
+                macLastSync(sub?.fetchedAt ?? c.syncedAt, relative: false)
+            case "caldav":
+                if let dav {
+                    EKValueRow(label: "CalDAV Account") { Text(verbatim: dav.host).foregroundStyle(EK.muted) }
+                }
+                macLastSync(dav?.syncedAt ?? c.syncedAt)
+                if let n = dav?.pending {
+                    EKValueRow(label: "Waiting to Be Sent") { Text("\(n) changes").foregroundStyle(EK.muted) }
+                }
+            default:
+                EmptyView()
+            }
+            if let e = c.syncError {
+                EKRow { Label(calSourceMessage(e), systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+            }
+            if c.kind == "caldav", c.syncError.map(calSourceErrorKey) == "auth", dav?.accountId != nil {
+                EKRow {
+                    SecureField(text: $newPassword, prompt: Text("New App Password").foregroundStyle(EK.muted)) { Text("New App Password") }
+                        .textFieldStyle(.plain).labelsHidden()
+                        .onSubmit(savePassword)
+                    Button("Save Password") { savePassword() }.buttonStyle(EKButtonStyle(height: 22)).disabled(srcBusy || newPassword.isEmpty)
+                }
+                if let passwordError { EKRow { Text(passwordError).foregroundStyle(.red) } }
+            }
+            if syncs {
+                macAction("arrow.clockwise", c.kind == "caldav" ? "Sync Now" : "Refresh Now") { refreshNow() }
+                    .disabled(srcBusy)
+            }
+        }
+        if syncs, c.kind == "caldav", dav?.accountId != nil {
+            VStack(spacing: 5) {
+                EKGroup { macAction("xmark", "Disconnect Account…", destructive: true) { askDisconnect = true } }
+                MacFootnote(text: Text("Its calendars go to the trash in remio and stay on the server."))
+            }
+        }
+    }
+
+    /// "today at 9:41" for a CalDAV account, the full date for a subscription (A2MacZdrojOdber).
+    private func macLastSync(_ at: String?, relative: Bool = true) -> some View {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        f.doesRelativeDateFormatting = relative
+        return EKValueRow(label: "Last Synced") {
+            Text(verbatim: at.flatMap(parseInstant).map(f.string(from:)) ?? String(localized: "never yet")).foregroundStyle(EK.muted)
+        }
+    }
+    #endif
 
     // MARK: actions
 

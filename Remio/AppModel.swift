@@ -38,6 +38,8 @@ final class AppModel {
     private(set) var cal = CalData.empty
     /// A change of a series waiting for the scope question (D-103: "Just this one" first).
     var seriesAsk: SeriesAsk?
+    /// Something that failed after its screen closed; the calendar shows it and clears this.
+    var calendarNotice: String?
     /// Booking requests waiting for my approval (D-108), for the badge in the calendars list.
     var bookingPending = 0
     /// Names of list members by list, fetched when a shared list is opened (sync carries only ids).
