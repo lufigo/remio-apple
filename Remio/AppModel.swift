@@ -440,17 +440,21 @@ final class AppModel {
     }
 
     @discardableResult
-    func createList(name: String, color: String) -> String? {
+    func createList(name: String, color: String, icon: String? = nil) -> String? {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let id = Uuid7.generate()
-        commit([Edits.newList(id: id, name: name, color: color, position: library.nextListPosition)])
+        var edit = Edits.newList(id: id, name: name, color: color, position: library.nextListPosition)
+        if let icon { edit.fields["icon"] = .string(icon) }
+        commit([edit])
         return id
     }
 
-    func updateList(_ list: TaskList, name: String, color: String) {
+    func updateList(_ list: TaskList, name: String, color: String, icon: String?) {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !n.isEmpty, n != list.name || color != list.color else { return }
-        commit([Edit(entity: Entities.list, id: list.id, listId: list.id, fields: ["name": .string(n), "color": .string(color)])])
+        guard !n.isEmpty, n != list.name || color != list.color || icon != list.icon else { return }
+        var fields: [String: JSONValue] = ["name": .string(n), "color": .string(color)]
+        if icon != list.icon { fields["icon"] = icon.map(JSONValue.string) ?? .null }
+        commit([Edit(entity: Entities.list, id: list.id, listId: list.id, fields: fields)])
     }
 
     func delete(_ list: TaskList) {

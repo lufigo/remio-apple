@@ -217,7 +217,8 @@ struct TaskListView: View {
 
     private func row(_ task: TaskItem) -> some View {
         TaskRow(task: task, list: smart == nil ? nil : lib.list(task.listId), subtasks: lib.subtaskCount[task.id], today: lib.today,
-                tags: model.extras.tags(of: task.id, in: task.listId), attachments: model.extras.attachments[task.id]?.count ?? 0)
+                tags: model.extras.tags(of: task.id, in: task.listId), attachments: model.extras.attachments[task.id]?.count ?? 0,
+                timeOnlyToday: smart == .today)
             .tag(task.id)
             .swipeActions(edge: .trailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(task) }
@@ -268,6 +269,22 @@ struct TaskRow: View {
     let today: String
     var tags: [Tag] = []
     var attachments = 0
+    /// Today on the Mac writes just the time for today's tasks (MacUkoly).
+    var timeOnlyToday = false
+    /// Searched words, marked in the title (MacHledaniUkoly).
+    var highlight: [String] = []
+
+    private var markedTitle: AttributedString {
+        var s = AttributedString(task.title)
+        for word in highlight {
+            var from = s.startIndex
+            while let r = s[from...].range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) {
+                s[r].backgroundColor = Color.yellow.opacity(0.35)
+                from = r.upperBound
+            }
+        }
+        return s
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -278,7 +295,7 @@ struct TaskRow: View {
                         Text(verbatim: String(repeating: "!", count: min(task.priority, 3))).foregroundStyle(.tint).fontWeight(.bold)
                             .accessibilityLabel(Text("Priority \(task.priority)"))
                     }
-                    Text(verbatim: task.title)
+                    Text(markedTitle)
                         .strikethrough(task.isDone)
                         .foregroundStyle(task.isDone ? .secondary : .primary)
                 }
@@ -288,7 +305,7 @@ struct TaskRow: View {
                 details
             }
             Spacer(minLength: 0)
-            if task.flagged {
+            if task.flagged && !platformMac {
                 Image(systemName: "flag.fill").foregroundStyle(.orange).accessibilityLabel(Text("Flagged"))
                     .transition(.blurReplace)
             }
@@ -297,12 +314,74 @@ struct TaskRow: View {
         .padding(.vertical, 2)
     }
 
+    private var dateLine: String? {
+        guard let d = task.remindDate else { return nil }
+        let time = task.remindTime.map(DateText.time)
+        if platformMac && timeOnlyToday && d == today && time != nil { return time }
+        return [DateText.day(d, today: today), time].compactMap { $0 }.joined(separator: " ")
+    }
+
     @ViewBuilder private var details: some View {
+        #if os(macOS)
+        macDetails
+        #else
+        iosDetails
+        #endif
+    }
+
+    #if os(macOS)
+    /// MacUkoly: time, urgent and flag first, then repeat, subtasks, attachments, tags in their colours, the list
+    /// and the assignee's initial.
+    @ViewBuilder private var macDetails: some View {
+        if task.remindDate != nil || task.recurring || task.urgent || task.flagged || (subtasks?.total ?? 0) > 0
+            || list != nil || !tags.isEmpty || attachments > 0 || task.assigneeId != nil {
+            HStack(spacing: 8) {
+                if let line = dateLine {
+                    Text(verbatim: line).foregroundStyle(task.isOverdue(today: today) ? Color.red : .secondary)
+                }
+                if task.urgent {
+                    HStack(spacing: 3) { Image(systemName: "alarm"); Text("Urgent") }
+                        .fontWeight(.semibold).foregroundStyle(Smart.urgent.color)
+                }
+                if task.flagged { Image(systemName: "flag").foregroundStyle(.orange).accessibilityLabel(Text("Flagged")) }
+                if task.recurring {
+                    HStack(spacing: 3) {
+                        Image(systemName: "repeat")
+                        if let rule = task.rule { Text(verbatim: DateText.rule(rule)) }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let s = subtasks, s.total > 0 {
+                    Text(verbatim: "\(s.total - s.open)/\(s.total)")
+                        .accessibilityLabel(Text("\(s.total - s.open) of \(s.total) subtasks completed"))
+                }
+                if attachments > 0 {
+                    HStack(spacing: 2) { Image(systemName: "paperclip"); Text(attachments, format: .number) }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("\(attachments) attachments"))
+                }
+                ForEach(tags) { Text(verbatim: "#\($0.name)").fontWeight(.semibold).foregroundStyle(Color(hex: $0.color)) }
+                if let list { Text(verbatim: list.name) }
+                if let a = task.assigneeId, let n = model.name(of: a) {
+                    PeerAvatar(name: n, color: NotePalette.color(for: a), size: 16)
+                        .help(Text(verbatim: n))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Assigned to \(n)"))
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+    }
+    #endif
+
+    @ViewBuilder private var iosDetails: some View {
         if task.remindDate != nil || task.recurring || task.urgent || (subtasks?.total ?? 0) > 0 || list != nil
             || !tags.isEmpty || attachments > 0 || task.assigneeId != nil {
             HStack(spacing: 6) {
-                if let d = task.remindDate {
-                    Text(verbatim: [DateText.day(d, today: today), task.remindTime.map(DateText.time)].compactMap { $0 }.joined(separator: " "))
+                if let line = dateLine {
+                    Text(verbatim: line)
                         .foregroundStyle(task.isOverdue(today: today) ? Color.red : .secondary)
                 }
                 if task.recurring { Image(systemName: "repeat").accessibilityLabel(Text("Repeats")) }
