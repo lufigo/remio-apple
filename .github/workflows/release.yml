@@ -13,16 +13,34 @@ permissions:
 jobs:
   test-mac:
     runs-on: macos-26
+    permissions:
+      contents: read
+      actions: read # to look for a passed mac-test run
     steps:
+      # A successful manual mac-test of this very commit (same code, same workflow files) already ran these tests, so they
+      # are not run again. Anything unclear, an error included, runs them.
+      - name: Already tested by mac-test?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mac-test.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch&status=success&per_page=1" \
+            --jq '.workflow_runs[0].html_url // empty')" || url=""
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          [ -z "$url" ] || echo "Tests passed for $GITHUB_SHA in $url" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.tested.outputs.url == ''
         with: { submodules: true } # remio-core (Rust cores, test vectors)
       - name: Newest installed Xcode
+        if: steps.tested.outputs.url == ''
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
       - name: Yjs bridge and cal-core for Apple (D-076, D-098)
+        if: steps.tested.outputs.url == ''
         run: sh Tools/build-rust.sh
-      - run: cd RemioCore && swift test
+      - if: steps.tested.outputs.url == ''
+        run: cd RemioCore && swift test
 
   mac:
     needs: test-mac
