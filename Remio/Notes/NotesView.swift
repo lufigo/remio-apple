@@ -619,13 +619,13 @@ struct CollectionMenu: View {
         Divider()
         Button("Share Collection…", systemImage: "person.crop.circle.badge.plus") { actions.share(.collection(c)) }
         if c.canEdit { Button("Import Markdown…", systemImage: "square.and.arrow.down") { actions.importInto(ImportTarget(collectionId: c.id, parentId: nil)) } }
-        Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(true, c.id, c.name) }
+        Button(platformMac ? "Export Markdown…" : "Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(true, c.id, c.name) }
         if c.isOwner {
             Divider()
             Button("Rename", systemImage: "pencil") {
                 actions.ask(NamePrompt(title: "Rename Collection", initial: c.name) { name in Task { await store.renameCollection(c, to: name) } })
             }
-            Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .collection(c))) }
+            Button(platformMac ? "Colour…" : "Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .collection(c))) }
             Divider()
             Button("Delete Collection", systemImage: "trash", role: .destructive) { actions.deleteCollection(c) }
         }
@@ -640,10 +640,17 @@ struct NodeMenu: View {
     let actions: NoteActions
     /// The Mac's Note menu shows the shortcuts of the design (MacPoznamkyMenu).
     var shortcuts = false
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some View {
         if store.tree?.canEdit(node.id) == true {
+            #if os(macOS)
+            if shortcuts { full } else if node.isNote { macNote } else { macFolder }
+            #else
             if shortcuts { full } else { short }
+            #endif
         } else {
             exportButton
         }
@@ -671,6 +678,46 @@ struct NodeMenu: View {
         Divider()
         delete
     }
+
+    #if os(macOS)
+    /// The menu of a note on the Mac: everything in one level with its keys (MacPoznamkyMenu).
+    @ViewBuilder private var macNote: some View {
+        Button("Open in New Window", systemImage: "macwindow") { openWindow(id: "note", value: node.id) }
+            .keyboardShortcut("o", modifiers: [.command, .option])
+        Divider()
+        fromTemplate
+        Button("Duplicate", systemImage: "plus.square.on.square") {
+            Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
+        }
+        .keyboardShortcut("d")
+        moveTo
+        share
+        templateToggle
+        Button("Export Markdown…", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+        Divider()
+        if let copy = actions.copyLink {
+            Button("Copy Link to Note", systemImage: "link") { copy(node) }.keyboardShortcut("l", modifiers: [.command, .option])
+        }
+        Divider()
+        delete.keyboardShortcut(.delete)
+    }
+
+    @ViewBuilder private var macFolder: some View {
+        newNote
+        newFolder
+        Divider()
+        rename
+        Button("Colour…", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .node(node))) }
+        duplicate.keyboardShortcut("d")
+        moveTo
+        importButton
+        Button("Export Markdown…", systemImage: "square.and.arrow.up") { actions.export(false, node.id, node.title) }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+        Divider()
+        delete.keyboardShortcut(.delete)
+    }
+    #endif
 
     /// A context menu: what is done often first, the rest under More, so there are a few choices to read (Hick).
     @ViewBuilder private var short: some View {
@@ -777,7 +824,39 @@ struct ColorPickerSheet: View {
     let current: String?
     let save: (String?) -> Void
 
-    var body: some View { content.macSheet() }
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "Colour", width: 300) {
+            EKGroup {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
+                    ForEach(listColors, id: \.self) { c in
+                        Button { save(c); dismiss() } label: {
+                            Circle().fill(Color(hex: c)).frame(width: 40, height: 40)
+                                .overlay { if c == current { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) } }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(colorName(c)))
+                        .accessibilityAddTraits(c == current ? .isSelected : [])
+                    }
+                }
+                .padding(14)
+            }
+            EKGroup {
+                MacPickerRow { save(nil); dismiss() } label: { Text("No Colour").foregroundStyle(Color.accentColor) }
+            }
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {
@@ -812,7 +891,38 @@ struct MoveSheet: View {
     let store: NotesStore
     let node: NoteNode
 
-    var body: some View { content.macSheet() }
+    var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        content.macSheet()
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        MacSheetFrame(title: "Move To") {
+            MacPickerRows {
+                ForEach(store.tree?.moveTargets(for: node) ?? []) { t in
+                    MacPickerRow {
+                        Task { await store.move(node, to: t) }
+                        dismiss()
+                    } label: {
+                        Image(systemName: "folder").foregroundStyle(.secondary).accessibilityHidden(true)
+                            .padding(.leading, CGFloat(t.depth) * 18)
+                        Text(verbatim: t.title).fontWeight(t.depth == 0 ? .semibold : .regular).lineLimit(1)
+                        Spacer()
+                        if t.current { Text("Here now").font(.caption).foregroundStyle(.secondary) }
+                    }
+                    .disabled(t.current)
+                    .opacity(t.current ? 0.45 : 1)
+                }
+            }
+        } actions: {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+    #endif
 
     private var content: some View {
         NavigationStack {

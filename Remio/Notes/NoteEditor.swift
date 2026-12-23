@@ -356,6 +356,22 @@ final class NoteEditorController: NSObject {
         show(currentFlow(), select: nil)
     }
 
+    /// The link of the selection (the "Aa" popover): whether there is something to link, and its address now.
+    var selectionLength: Int { host == nil ? 0 : target.length }
+
+    var selectionLink: String? {
+        guard host != nil else { return nil }
+        let sel = target
+        return edits { $0.link(sel.location, sel.length) } ?? nil
+    }
+
+    func setLink(_ href: String?) {
+        guard editable, host != nil else { return }
+        let sel = target
+        _ = edits { $0.setLink(href, sel.location, sel.length) }
+        show(currentFlow(), select: nil)
+    }
+
     func setStyle(_ s: NoteStyle) {
         guard editable, host != nil else { return }
         let sel = target

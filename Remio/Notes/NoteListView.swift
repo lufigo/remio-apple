@@ -16,6 +16,8 @@ struct NoteListView: View {
     #endif
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    /// What the search found, for the Mac's heading.
+    @State private var found = (notes: 0, tasks: 0)
     @FocusState private var searchFocused: Bool
 
     private var title: String {
@@ -46,25 +48,53 @@ struct NoteListView: View {
         }
     }
 
+    #if os(macOS)
+    /// Import goes where a new note would; export takes the chosen note, else the folder or collection on screen.
+    private var noteFiles: NoteFileActions {
+        var files = NoteFileActions()
+        if let p = newNotePlace { files.importMarkdown = { actions.importInto(ImportTarget(collectionId: p.collection, parentId: p.parent)) } }
+        if let id = selection, let n = store.tree?.node(id) {
+            files.export = { actions.export(false, n.id, displayTitle(n.title)) }
+        } else if case .folder(let f) = scope, let n = store.tree?.node(f) {
+            files.export = { actions.export(false, n.id, n.title) }
+        } else if case .collection(let c) = scope, let col = store.tree?.collection(c) {
+            files.export = { actions.export(true, col.id, col.name) }
+        }
+        return files
+    }
+    #endif
+
+    #if os(macOS)
+    private var searchPrompt: Text {
+        switch scope {
+        case .shared: Text("Search in Shared with Me")
+        case .mentions: Text("Search in Mentions")
+        default: Text("Search in \(title)")
+        }
+    }
+    #endif
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
     var body: some View {
         Group {
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if !searching {
                 notesList
             } else {
-                NoteSearchResults(store: store, query: query, collectionId: scopeCollection, selection: $selection)
+                NoteSearchResults(store: store, query: query, collectionId: scopeCollection, selection: $selection, found: $found)
             }
         }
         #if os(macOS)
         // the Mac: the field heads the list column, not the window toolbar (MacPoznamky)
-        .safeAreaInset(edge: .top, spacing: 0) { MacSearchField(text: $query, prompt: Text("Search in \(title)"), focused: $searchFocused) }
+        .safeAreaInset(edge: .top, spacing: 0) { MacSearchField(text: $query, prompt: searchPrompt, focused: $searchFocused) }
         // The list's title and count are drawn here, not by the toolbar: the toolbar's title spans the whole toolbar
         // and takes the clicks meant for the note's bar (a click there drags the window), as in Tasks.
         .toolbar(removing: .title)
         .overlay(alignment: .topLeading) {
             let count = scope == .mentions ? store.mentionItems.count : store.tree?.notes(in: scope).count ?? 0
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                Text("\(count) notes").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(verbatim: searching ? String(localized: "Search") : title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                (Text("\(searching ? found.notes : count) notes") + (searching && found.tasks > 0 ? Text(verbatim: ", ") + Text("\(found.tasks) tasks") : Text(verbatim: ""))).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.leading, 20).padding(.trailing, 72).padding(.top, 10)
             .ignoresSafeArea(.container, edges: .top)
@@ -95,6 +125,9 @@ struct NoteListView: View {
             #endif
         }
         .focusedSceneValue(\.searchPlace, scopeCollection.map { .collection($0) })
+        #if os(macOS)
+        .focusedSceneValue(\.noteFiles, noteFiles)
+        #endif
         .focusedSceneValue(\.newNote, newNotePlace.map { p in { actions.newNote(p.collection, p.parent) } })
         .navigationTitle(Text(verbatim: title))
     }
@@ -578,7 +611,7 @@ struct NoteDetailView: View {
                     .help(Text("More")).accessibilityLabel(Text("More"))
                 }
                 Button { if info?.wrappedValue == nil { openInfo() } else { info?.wrappedValue = nil } } label: {
-                    Image(systemName: "info.circle")
+                    Image(systemName: "sidebar.right")
                 }
                 .macBarButton(on: info?.wrappedValue != nil)
                 .help(Text("Information")).accessibilityLabel(Text("Information"))
@@ -692,6 +725,83 @@ struct NotesTrashView: View {
     let store: NotesStore
 
     var body: some View {
+        #if os(macOS)
+        mac
+        #else
+        list
+        #endif
+    }
+
+    #if os(macOS)
+    private var mac: some View {
+        let count = store.trash.collections.count + store.trash.nodes.count
+        return List {
+            if !store.trash.isEmpty {
+                Text("Deleted items are removed for good after 30 days. Until then you can restore them.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                    .listRowSeparator(.hidden)
+            }
+            if !store.trash.collections.isEmpty {
+                Section("Collections") {
+                    ForEach(store.trash.collections) { c in
+                        macRow(title: c.name, place: nil, deletedAt: c.deletedAt) { Task { await store.restoreCollection(c.id) } }
+                    }
+                }
+            }
+            if !store.trash.nodes.isEmpty {
+                Section("Notes and Folders") {
+                    ForEach(store.trash.nodes) { n in
+                        macRow(title: n.kind == .note ? displayTitle(n.title) : n.title, place: store.tree?.collection(n.collectionId)?.name,
+                               deletedAt: n.deletedAt) { Task { await store.restore(n.id) } }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if store.trash.isEmpty {
+                ContentUnavailableView("Trash is empty", systemImage: "trash", description: Text("Deleted notes, folders and collections stay here for 30 days."))
+            }
+        }
+        // the heading over the column, as over the notes list
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 4) }
+        .toolbar(removing: .title)
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Trash").font(.system(size: 13, weight: .bold))
+                Text("\(count) items").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            .padding(.leading, 20).padding(.top, 10)
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
+        }
+        .navigationTitle("Trash")
+    }
+
+    private func macRow(title: String, place: String?, deletedAt: String, restore: @escaping () -> Void) -> some View {
+        let left = daysLeft(deletedAt)
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).fontWeight(.semibold).lineLimit(1)
+                Group {
+                    if let place { Text(verbatim: place + " · ") + Text("\(left) days left") } else { Text("\(left) days left") }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Restore", action: restore)
+        }
+        .padding(.vertical, 3)
+    }
+    #endif
+
+    private func daysLeft(_ deletedAt: String) -> Int {
+        NoteDates.parse(deletedAt).map { max(1, 30 - Int(Date.now.timeIntervalSince($0) / 86_400)) } ?? 30
+    }
+
+    private var list: some View {
         List {
             Section {} header: {
                 Text("Deleted items are removed for good after 30 days. Until then you can restore them.")
@@ -728,7 +838,7 @@ struct NotesTrashView: View {
     }
 
     private func row(title: String, place: String?, deletedAt: String, restore: @escaping () -> Void) -> some View {
-        let left = NoteDates.parse(deletedAt).map { max(1, 30 - Int(Date.now.timeIntervalSince($0) / 86_400)) } ?? 30
+        let left = daysLeft(deletedAt)
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
@@ -760,7 +870,7 @@ private struct MacNoteFocus: ViewModifier {
             .focusedSceneValue(\.noteHistory, extras?.social.canEdit == true ? { [weak extras] in extras?.historyShown = true } : nil)
             // the history over the note (MacPoznamkyHistorie): from the inspector's footer or ⌥⌘Y
             .sheet(isPresented: Binding(get: { extras?.historyShown == true }, set: { extras?.historyShown = $0 })) {
-                if let extras { MacNoteHistoryView(social: extras.social) { extras.historyShown = false } }
+                if let extras { MacNoteHistoryView(social: extras.social, title: menu.map { displayTitle($0.node.title) } ?? "") { extras.historyShown = false } }
             }
     }
 }

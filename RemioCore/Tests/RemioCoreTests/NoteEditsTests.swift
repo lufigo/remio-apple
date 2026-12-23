@@ -165,6 +165,16 @@ struct NoteEditsTests {
         #expect(e.flow().paras[1].parts[0].runs == [XRun(text: "One", marks: ["strike": .object([:])])])
     }
 
+    @Test func aLinkIsSetAndTakenAway() {
+        let (_, e) = Self.typed("Title\nOne")
+        e.setLink("https://example.com", 6, 2)
+        #expect(e.link(6, 3) == "https://example.com")
+        #expect(e.flow().paras[1].parts[0].runs == [XRun(text: "On", marks: ["link": .object(["href": .string("https://example.com")])]), XRun(text: "e")])
+        e.setLink(nil, 6, 3)
+        #expect(e.link(6, 3) == nil)
+        #expect(e.flow().paras[1].parts[0].runs == [XRun(text: "One")])
+    }
+
     @Test func stylesChangeBlocks() {
         let (_, e) = Self.typed("Title\nOne\nTwo\nThree")
         e.toggle(.italic, 6, 3)
