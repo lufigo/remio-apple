@@ -8,6 +8,8 @@ struct EventDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let ref: OccRef
     var onClose: (() -> Void)?
+    /// The Mac's inspector changes the event in place of the detail instead of in a sheet.
+    var onEdit: (() -> Void)?
     @State private var editing = false
     @State private var asking = false
     /// "Find a Time" (D-108) open. Kept here: a sheet on a Section inside a List does not present reliably.
@@ -30,7 +32,7 @@ struct EventDetailView: View {
         .toolbar {
             if let o = occ, model.cal.canEditOcc(o) {
                 ToolbarItem(placement: .trailingBar) {
-                    Button("Edit") { editing = true }.keyboardShortcut("e", modifiers: .command)
+                    Button("Edit") { if let onEdit { onEdit() } else { editing = true } }.keyboardShortcut("e", modifiers: .command)
                 }
             }
         }
@@ -228,7 +230,7 @@ private struct AttendeesSection: View {
         } header: {
             Text("Attendees")
         } footer: {
-            if let mailError { Text(LocalizedStringKey(mailError)).foregroundStyle(.red) }
+            if let mailError { Text(verbatim: mailError).foregroundStyle(.red) }
         }
         .task(id: canInvite) { if canInvite, mail == nil { mail = await model.invitations() } }
     }
@@ -318,7 +320,7 @@ private struct AttendeesSection: View {
                             Spacer()
                             Button("Invite by Email") {
                                 query = ""
-                                Task { mailError = await model.inviteByEmail(e, to: occ).map(guestErrorKey) }
+                                Task { mailError = await model.inviteByEmail(e, to: occ).map(guestErrorText) }
                             }
                             .buttonStyle(.borderless)
                         }
@@ -333,15 +335,15 @@ private struct AttendeesSection: View {
             }
         }
     }
+}
 
-    /// The text of a refusal of a guest; other codes show the generic one.
-    private func guestErrorKey(_ code: String) -> String {
-        switch code {
-        case "imip_disabled": "Invitations by email are turned off on this server."
-        case "mail_limit": "You can send at most 100 invitations by email a day, try again tomorrow."
-        case "too_many_guests": "An event can have at most 50 guests invited by email."
-        case "already_invited": "This address is already invited."
-        default: "The change could not be saved."
-        }
+/// The text of a refusal of a guest; other codes show the generic one.
+func guestErrorText(_ code: String) -> String {
+    switch code {
+    case "imip_disabled": String(localized: "Invitations by email are turned off on this server.")
+    case "mail_limit": String(localized: "You can send at most 100 invitations by email a day, try again tomorrow.")
+    case "too_many_guests": String(localized: "An event can have at most 50 guests invited by email.")
+    case "already_invited": String(localized: "This address is already invited.")
+    default: String(localized: "The change could not be saved.")
     }
 }

@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     "A copy of this occurrence in a calendar of yours, as an event of its own." : {
       "localizations" : {
         "cs" : {
@@ -605,9 +607,51 @@
     "%lld minutes before" : {
       "localizations" : {
         "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld minut před"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutu předem"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuty předem"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuty předem"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minut předem"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute before"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes before"
+                }
+              }
+            }
           }
         }
       }
@@ -1264,7 +1308,9 @@
         }
       }
     },
-    "%@" : {},
+    "%@" : {
+
+    },
     "%lld attachments" : {
       "localizations" : {
         "cs" : {
@@ -5684,7 +5730,9 @@
         }
       }
     },
-    "remio" : {},
+    "remio" : {
+
+    },
     "remio keeps your data on your own remio server. Its administrator gives you the address." : {
       "localizations" : {
         "cs" : {
@@ -8830,7 +8878,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Doba cesty"
+            "value" : "Čas na cestu"
           }
         }
       }
@@ -11466,6 +11514,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Při zakládání události jde kalendář změnit."
+          }
+        }
+      }
+    },
+    "Add Location" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat místo"
+          }
+        }
+      }
+    },
+    "Paste Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vložit odkaz"
+          }
+        }
+      }
+    },
+    "Add Address" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat adresu"
+          }
+        }
+      }
+    },
+    "Name or Email" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jméno nebo e-mail"
+          }
+        }
+      }
+    },
+    "Add Another Reminder" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat další připomínku"
+          }
+        }
+      }
+    },
+    "Editing Event" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úprava události"
+          }
+        }
+      }
+    },
+    "Add Location or Video Call" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat místo nebo videohovor"
+          }
+        }
+      }
+    },
+    "No travel time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádný"
           }
         }
       }

@@ -52,7 +52,6 @@ struct CalendarView: View {
         .overlay(alignment: .top) { noticeView }
         .sheet(item: $newEvent) { n in
             EventEditView(mode: n.draft.map { .draft($0, title: n.title, calendarId: n.calendarId) } ?? .new(day: n.day, minute: n.minute, calendarId: nil))
-                .macSheet(width: 480, height: 640)
         }
         .sheet(item: $editSheet) { o in EventEditView(mode: .edit(o)) }
         .onChange(of: selection) { if editing != selection { editing = nil } }
@@ -68,6 +67,9 @@ struct CalendarView: View {
             if let p = popover, model.cal.find(id: p.id, rid: p.rid) == nil { popover = nil }
         }
         .onChange(of: model.eventToOpen) { openRequested() }
+        .onChange(of: model.calendarNotice) { _, text in
+            if let text { model.calendarNotice = nil; show(text) }
+        }
         .onChange(of: day) { draft = nil }
         .onChange(of: tab) { draft = nil }
         .onAppear { openRequested() }
@@ -282,7 +284,7 @@ struct CalendarView: View {
                             if editing == s, let o = model.cal.find(id: s.id, rid: s.rid) {
                                 EventEditView(mode: .edit(o)) { editing = nil }
                             } else {
-                                EventDetailView(ref: s) { selection = nil }
+                                EventDetailView(ref: s, onClose: { selection = nil }, onEdit: platformMac ? { editing = s } : nil)
                             }
                         }
                         .id(editing)

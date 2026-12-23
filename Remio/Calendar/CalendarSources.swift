@@ -17,13 +17,15 @@ extension AppModel {
     }
 
     /// Invites a user to an event (its series), or invites again after a removal.
-    func invite(_ userId: String, to o: Occ) {
-        if let old = cal.attendeeRow(event: o.master.id, user: userId) {
+    func invite(_ userId: String, to o: Occ) { invite(userId, event: o.master.id, calendar: o.master.calendarId) }
+
+    func invite(_ userId: String, event: String, calendar: String) {
+        if let old = cal.attendeeRow(event: event, user: userId) {
             if old.isDeleted { commit([Edit(entity: Entities.eventAttendee, id: old.id, listId: old.listId, restore: true)]) }
             return
         }
-        commit([Edit(entity: Entities.eventAttendee, id: Uuid7.generate(), listId: o.master.calendarId,
-                     fields: ["event_id": .string(o.master.id), "user_id": .string(userId)])])
+        commit([Edit(entity: Entities.eventAttendee, id: Uuid7.generate(), listId: calendar,
+                     fields: ["event_id": .string(event), "user_id": .string(userId)])])
     }
 
     func uninvite(_ userId: String, from o: Occ) {
@@ -41,13 +43,17 @@ extension AppModel {
     /// Invites an address to the event's series; the server mails the invitation after a quiet minute. Returns the
     /// server's reason when it refused (invitations off, the daily limit, too many guests).
     func inviteByEmail(_ email: String, to o: Occ) async -> String? {
+        await inviteByEmail(email, event: o.master.id, calendar: o.master.calendarId)
+    }
+
+    func inviteByEmail(_ email: String, event: String, calendar: String) async -> String? {
         let e = email.trimmingCharacters(in: .whitespaces).lowercased()
-        if let old = cal.guestRow(event: o.master.id, email: e) {
+        if let old = cal.guestRow(event: event, email: e) {
             guard old.isDeleted else { return "already_invited" }
             return await commitAndWait([Edit(entity: Entities.eventGuest, id: old.id, listId: old.listId, restore: true)])
         }
-        return await commitAndWait([Edit(entity: Entities.eventGuest, id: Uuid7.generate(), listId: o.master.calendarId,
-                                         fields: ["event_id": .string(o.master.id), "email": .string(e)])])
+        return await commitAndWait([Edit(entity: Entities.eventGuest, id: Uuid7.generate(), listId: calendar,
+                                         fields: ["event_id": .string(event), "email": .string(e)])])
     }
 
     func removeGuest(_ g: Guest) {
