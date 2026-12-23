@@ -11429,6 +11429,46 @@
           }
         }
       }
+    },
+    "Default View" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výchozí zobrazení"
+          }
+        }
+      }
+    },
+    "Default calendar for new events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výchozí kalendář pro novou událost"
+          }
+        }
+      }
+    },
+    "First writable one" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "První zapisovatelný"
+          }
+        }
+      }
+    },
+    "You can still change the calendar when creating an event." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Při zakládání události jde kalendář změnit."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

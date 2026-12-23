@@ -37,25 +37,7 @@ struct CalendarShareView: View {
     private var owner: Bool { c?.role == .owner }
 
     var body: some View {
-        // columns by the sheet's own width, as AddCalendarView
-        GeometryReader { g in
-            if g.size.width >= 500, let c {
-                HStack(spacing: 0) {
-                    SideNav(items: parts(c), selected: $part) {
-                        HStack(spacing: 8) { CalDot(color: c.tint, size: 10); Text(c.name).font(.headline).lineLimit(1) }
-                            .padding(8)
-                    }
-                    Divider()
-                    NavigationStack { page(c, all: false) }
-                }
-            } else {
-                NavigationStack {
-                    if let c { page(c, all: true) } else {
-                        ContentUnavailableView("Calendar Not Found", systemImage: "calendar.badge.exclamationmark")
-                    }
-                }
-            }
-        }
+        content
         .macSheet(width: 660, height: 520)
         .onAppear { name = c?.name ?? ""; color = c?.color ?? "" }
         .onDisappear(perform: saveLook)
@@ -63,6 +45,37 @@ struct CalendarShareView: View {
         .task(id: query) { await find() }
         .task(id: sourceKey) { await loadSource() }
         .onChange(of: model.cal.calMap[calendarId] == nil) { if $1 { dismiss() } } // deleted, or left
+    }
+
+    @ViewBuilder private var content: some View {
+        #if os(macOS)
+        if let c { columns(c) } else { whole } // not measured on the Mac, as AddCalendarView
+        #else
+        // columns by the sheet's own width, as AddCalendarView
+        GeometryReader { g in
+            if g.size.width >= 500, let c { columns(c) } else { whole }
+        }
+        #endif
+    }
+
+    private func columns(_ c: CalendarT) -> some View {
+        HStack(spacing: 0) {
+            SideNav(items: parts(c), selected: $part) {
+                HStack(spacing: 8) { CalDot(color: c.tint, size: 10); Text(c.name).font(.headline).lineLimit(1) }
+                    .padding(8)
+            }
+            Divider()
+            NavigationStack { page(c, all: false) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var whole: some View {
+        NavigationStack {
+            if let c { page(c, all: true) } else {
+                ContentUnavailableView("Calendar Not Found", systemImage: "calendar.badge.exclamationmark")
+            }
+        }
     }
 
     private func parts(_ c: CalendarT) -> [(item: Part, title: LocalizedStringKey, symbol: String)] {

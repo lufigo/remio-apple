@@ -48,13 +48,20 @@ extension APIClient {
 
     // MARK: account
 
-    /// Changes the name and preferences; only the given fields are sent.
-    public func updateMe(displayName: String? = nil, allDayTime: String? = nil, notifyAssigned: Bool? = nil) async throws(APIError) -> Me {
+    /// Changes the name and preferences; only the given fields are sent. `defaultCalendarId` given as `.some(nil)`
+    /// sends null, which clears the chosen calendar.
+    public func updateMe(displayName: String? = nil, allDayTime: String? = nil, notifyAssigned: Bool? = nil,
+                         calendarView: String? = nil, defaultCalendarId: String?? = nil) async throws(APIError) -> Me {
         struct Body: Encodable {
             var displayName: String?; var allDayTime: String?; var notifyAssigned: Bool?
-            enum CodingKeys: String, CodingKey { case displayName = "display_name", allDayTime = "all_day_time", notifyAssigned = "notify_assigned" }
+            var calendarView: String?; var defaultCalendarId: String??
+            enum CodingKeys: String, CodingKey {
+                case displayName = "display_name", allDayTime = "all_day_time", notifyAssigned = "notify_assigned"
+                case calendarView = "calendar_view", defaultCalendarId = "default_calendar_id"
+            }
         }
-        return try await send("PATCH", "me", body: Body(displayName: displayName, allDayTime: allDayTime, notifyAssigned: notifyAssigned))
+        return try await send("PATCH", "me", body: Body(displayName: displayName, allDayTime: allDayTime, notifyAssigned: notifyAssigned,
+                                                        calendarView: calendarView, defaultCalendarId: defaultCalendarId))
     }
 
     /// D-069: deletes the account; a password account sends its password. The tokens are gone afterwards.

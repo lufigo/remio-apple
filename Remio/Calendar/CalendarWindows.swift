@@ -76,14 +76,22 @@ struct AddCalendarView: View {
     @State private var file: IcsFile?
 
     var body: some View {
-        // by the sheet's own width: a sheet on the iPad says it is compact, yet the two columns fit it
-        GeometryReader { g in
-            if g.size.width >= 500 { columns } else { list }
-        }
+        content
         .macSheet(width: 660, height: 520)
         .fileImporter(isPresented: $picking, allowedContentTypes: IcsFile.types) { result in
             if case .success(let url) = result { file = IcsFile.read(url) }
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if os(macOS)
+        columns // the sheet's width is fixed here, and measuring it kept the page from changing (AttributeGraph cycle)
+        #else
+        // by the sheet's own width: a sheet on the iPad says it is compact, yet the two columns fit it
+        GeometryReader { g in
+            if g.size.width >= 500 { columns } else { list }
+        }
+        #endif
     }
 
     private var columns: some View {
@@ -94,6 +102,7 @@ struct AddCalendarView: View {
                 ImportIcsView(file: file)
             } else {
                 NavigationStack { page(kind) }.id(kind)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }

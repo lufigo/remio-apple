@@ -29,6 +29,7 @@ struct AccountView: View {
                     if me.role == "admin" { LabeledContent("Role", value: String(localized: "Administrator")) }
                 }
                 SettingsSection(me: model.me ?? me)
+                CalendarSettingsSection(me: model.me ?? me)
                 Section {
                     NavigationLink { AppPasswordsView() } label: {
                         Label("Calendar Apps", systemImage: "calendar.badge.checkmark")
@@ -110,6 +111,20 @@ struct SyncStatusLabel: View {
     }
 }
 
+
+private struct CalendarSettingsSection: View {
+    let me: Me
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            CalendarSettingsRows(me: me) { failed = true }
+                .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
+        } header: { Text("Calendar") } footer: {
+            Text("You can still change the calendar when creating an event.")
+        }
+    }
+}
 
 /// Name, the time of all-day reminders, notifications of assigned tasks and the password (artifact IphoneUcet).
 struct SettingsSection: View {

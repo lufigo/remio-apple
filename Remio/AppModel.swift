@@ -577,14 +577,19 @@ final class AppModel {
     var me: Me? { if case .signedIn(let me) = phase { me } else { nil } }
 
     /// The time an all-day reminder rings (the account's preference, 09:00 by default).
+    /// The default calendar view already shown, so it is applied once and again only when the setting changes.
+    var appliedCalendarView: String?
+
     var allDayTime: (hour: Int, minute: Int) {
         let p = (me?.prefs?.allDayTime ?? "09:00").split(separator: ":").compactMap { Int($0) }
         return p.count == 2 ? (p[0], p[1]) : (9, 0)
     }
 
-    func updateMe(displayName: String? = nil, allDayTime: String? = nil, notifyAssigned: Bool? = nil) async throws(APIError) {
+    func updateMe(displayName: String? = nil, allDayTime: String? = nil, notifyAssigned: Bool? = nil,
+                  calendarView: String? = nil, defaultCalendarId: String?? = nil) async throws(APIError) {
         guard let api else { throw .signedOut }
-        let me = try await api.updateMe(displayName: displayName, allDayTime: allDayTime, notifyAssigned: notifyAssigned)
+        let me = try await api.updateMe(displayName: displayName, allDayTime: allDayTime, notifyAssigned: notifyAssigned,
+                                        calendarView: calendarView, defaultCalendarId: defaultCalendarId)
         remember(me)
         phase = .signedIn(me)
         scheduleReplan()

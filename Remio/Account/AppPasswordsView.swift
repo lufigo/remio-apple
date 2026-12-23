@@ -38,11 +38,10 @@ struct AppPasswordsView: View {
     @State private var revoking: AppPassword?
 
     var body: some View {
-        List {
+        Form {
             Section {
                 Text("Apple Calendar, Reminders, Thunderbird and other apps connect over CalDAV. Each gets its own app password, which you can revoke at any time. They see your calendars and task lists.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
+                    .font(.callout).foregroundStyle(.secondary)
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             if let state, !state.enabled {
@@ -94,6 +93,7 @@ struct AppPasswordsView: View {
                 }
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Calendar Apps")
         .task { await load() }
         // back from Safari or System Settings: the profile made a new password

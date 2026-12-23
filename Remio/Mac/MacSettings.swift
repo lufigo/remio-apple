@@ -13,6 +13,7 @@ struct MacSettingsView: View {
             if let me = model.me {
                 Tab("Account", systemImage: "person.crop.circle") { AccountSettings(me: me) }
                 Tab("Reminders", systemImage: "bell") { ReminderSettings(me: me) }
+                Tab("Calendar", systemImage: "calendar") { CalendarSettings(me: me) }
                 Tab("Sync", systemImage: "arrow.triangle.2.circlepath") { SyncSettings() }
                 Tab("Calendar Apps", systemImage: "calendar.badge.checkmark") { AppPasswordsView().frame(height: 560) }
             }
@@ -219,6 +220,24 @@ private struct ReminderSettings: View {
 
     private func save(_ work: @escaping () async throws -> Void) {
         Task { do { try await work() } catch { failed = true } }
+    }
+}
+
+private struct CalendarSettings: View {
+    let me: Me
+    @State private var failed = false
+
+    var body: some View {
+        Form {
+            Section {
+                CalendarSettingsRows(me: me) { failed = true }
+            } footer: {
+                Text("You can still change the calendar when creating an event.")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 200)
+        .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
     }
 }
 

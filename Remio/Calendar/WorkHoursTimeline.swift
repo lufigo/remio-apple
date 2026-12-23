@@ -7,6 +7,7 @@ struct WorkHoursTimeline: View {
     @Binding var hours: WeekHours
 
     private static let first = 6 * 60, last = 22 * 60
+    private static let names: CGFloat = 120
     /// The range being dragged: its day, as it was when the drag began.
     @State private var origin: [String]?
 
@@ -18,7 +19,7 @@ struct WorkHoursTimeline: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Color.clear.frame(width: 110, height: 0)
+                Color.clear.frame(width: Self.names, height: 0)
                 GeometryReader { geo in
                     ForEach(Array(stride(from: 8, through: 20, by: 2)), id: \.self) { h in
                         Text(CalFormat.time(instantOf("2001-01-01T" + clock(h * 60), nil)))
@@ -38,10 +39,16 @@ struct WorkHoursTimeline: View {
         let ranges = hours[key] ?? []
         let name = Calendar.current.standaloneWeekdaySymbols[iso % 7].localizedCapitalized
         return HStack(spacing: 10) {
-            Toggle(name, isOn: Binding(get: { !ranges.isEmpty }, set: { hours[key] = $0 ? [["09:00", "17:00"]] : nil }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .frame(width: 110, alignment: .leading)
+            // the name and the switch apart, so the switches stand in one column whatever the length of the name
+            HStack(spacing: 4) {
+                Text(verbatim: name).lineLimit(1).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                Toggle(name, isOn: Binding(get: { !ranges.isEmpty }, set: { hours[key] = $0 ? [["09:00", "17:00"]] : nil }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            .frame(width: Self.names)
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack(alignment: .leading) {
