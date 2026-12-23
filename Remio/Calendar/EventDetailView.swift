@@ -47,7 +47,7 @@ struct EventDetailView: View {
     }
 
     private func content(_ o: Occ) -> some View {
-        DetailCards(heading: heading) {
+        DetailCards(heading: heading, close: onClose) {
             EventHeader(o: o)
         } content: {
             if EventLinkRows.any(o) { Section { EventLinkRows(o: o) } }
@@ -144,16 +144,37 @@ struct EventDetailView: View {
 /// grouped list on touch.
 private struct DetailCards<Head: View, Content: View>: View {
     let heading: Bool
+    /// The Mac's panel has its own close button; on touch the system dismisses.
+    var close: (() -> Void)?
     @ViewBuilder var head: Head
     @ViewBuilder var content: Content
+
+    #if os(macOS)
+    @ViewBuilder private var closeButton: some View {
+        if let close {
+            Button(action: close) {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(EK.muted)
+                    .frame(width: 22, height: 22).background(Color.primary.opacity(0.08), in: .circle).contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel(Text("Close"))
+            .help(Text("Close"))
+        }
+    }
+    #endif
 
     var body: some View {
         #if os(macOS)
         VStack(spacing: 0) {
             if heading {
-                Text("Event").font(.system(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52, alignment: .leading)
-                    .padding(.horizontal, 12)
+                HStack {
+                    Text("Event").font(.system(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    closeButton
+                }
+                .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+                .padding(.horizontal, 12)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: heading ? 8 : 12) {
@@ -180,6 +201,8 @@ private struct DetailCards<Head: View, Content: View>: View {
         .font(.system(size: 13))
         .tint(EK.accent)
         .background(EK.ground)
+        // the day view's column has no heading row: the button sits over its corner
+        .overlay(alignment: .topTrailing) { if !heading { closeButton.padding(6) } }
         #else
         List {
             Section {
