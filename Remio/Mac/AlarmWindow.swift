@@ -20,6 +20,10 @@ final class AlarmClock {
     /// Rung or answered, by key and time, so a re-plan does not ring the same alarm again.
     private var done: Set<String> = []
 
+    /// The system sounds of the Mac, one of which rings with the window.
+    static let sounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
+    static var soundName: String { UserDefaults.standard.string(forKey: MacPrefs.alarmSoundName) ?? "Glass" }
+
     /// How long after its time an alarm still rings when remio starts (its repeats run this long).
     static let window = Double(Reminders.urgentRepeats) * Reminders.urgentRepeatInterval
 
@@ -56,11 +60,13 @@ final class AlarmClock {
         state.queue.append(r)
         let p = panel ?? make(model)
         panel = p
+        let overFullScreen = UserDefaults.standard.object(forKey: MacPrefs.alarmOverFullScreen) as? Bool ?? true
+        p.collectionBehavior = overFullScreen ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.canJoinAllSpaces]
         place(p)
         p.orderFrontRegardless()
         if UserDefaults.standard.object(forKey: MacPrefs.alarmSound) as? Bool ?? true {
             if sound == nil {
-                sound = NSSound(named: "Glass")
+                sound = NSSound(named: Self.soundName)
                 sound?.loops = true
                 sound?.play()
             }
@@ -194,8 +200,8 @@ struct AlarmView: View {
             .padding(12)
             Divider()
             VStack(spacing: 0) {
-                ActionButton(prominent: true) { answer(r, ReminderScheduler.completeAction, Reminders.snoozeMinutes) } label: {
-                    Text("Complete Task")
+                ActionButton(prominent: true) { answer(r, ReminderScheduler.completeAction, ReminderScheduler.snoozeMinutes) } label: {
+                    Text("Done")
                 }
                 Divider()
                 Menu {

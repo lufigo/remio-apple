@@ -11,31 +11,58 @@ final class QuickEntry {
     var model: AppModel?
     private var panel: NSPanel?
 
+    /// Opens a main window when "Add and open" finds none; kept from whichever scene appeared last.
+    var openWindow: OpenWindowAction?
+
     func show() {
         guard let model else { return }
         let panel = panel ?? make(model)
         self.panel = panel
         panel.center()
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + (panel.screen?.frame.height ?? 800) / 6))
-        NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
     }
 
     func close() { panel?.orderOut(nil) }
 
+    /// Brings remio forward with the task selected in its list.
+    func open(_ taskId: String) {
+        guard let model else { return }
+        model.module = .tasks
+        model.taskToOpen = taskId
+        NSApp.activate()
+        if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && !($0 is NSPanel) && $0.className != "NSStatusBarWindow" }) {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            openWindow?(value: WindowPlace())
+        }
+    }
+
     private func make(_ model: AppModel) -> NSPanel {
-        let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 120),
-                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.titleVisibility = .hidden
-        p.titlebarAppearsTransparent = true
+        // no title bar: the panel draws its own rounded glass; being non-activating it leaves the app under it in front
+        let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 680, height: 132),
+                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
         p.isMovableByWindowBackground = true
         p.level = .floating
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
-        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { p.standardWindowButton(b)?.isHidden = true }
-        p.contentView = NSHostingView(rootView: QuickEntryView { [weak self] in self?.close() }.environment(model))
+        let host = NSHostingView(rootView: QuickEntryView { [weak self] in self?.close() }.environment(model))
+        p.contentView = host
+        p.setContentSize(host.fittingSize)
         return p
+    }
+}
+
+/// Lets quick entry open a main window later, when none is left.
+struct KeepsOpenWindow: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear { QuickEntry.shared.openWindow = openWindow }
     }
 }
 
@@ -45,47 +72,150 @@ final class KeyPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }
 }
 
+/// The list a new task goes to, as a small pop-up with the list's colour.
+struct ListPopUp: View {
+    @Environment(AppModel.self) private var model
+    @Binding var listId: String
+
+    var body: some View {
+        let list = model.library.list(listId) ?? model.library.lists.first
+        Menu {
+            Picker("List", selection: Binding { list?.id ?? "" } set: { listId = $0 }) {
+                ForEach(model.library.lists) { l in Text(verbatim: l.name).tag(l.id) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 5) {
+                Circle().fill(list.map { Color(hex: $0.color) } ?? .secondary).frame(width: 9, height: 9)
+                Text(verbatim: list?.name ?? "").lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 8).frame(height: 22)
+            .background(EK.cell, in: .rect(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(EK.line, lineWidth: 0.5) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(Text("List"))
+        .accessibilityValue(Text(verbatim: list?.name ?? ""))
+    }
+}
+
+/// The typed line and where it goes; shared by quick entry and the menu bar.
+@MainActor
+struct SmartLine {
+    let model: AppModel
+
+    func parsed(_ line: String) -> SmartParsed { SmartEntry.parse(line, today: Day(model.library.today) ?? Day.today()) }
+
+    func target(_ listId: String) -> String? { model.library.list(listId)?.id ?? model.library.lists.first?.id }
+
+    func nextList(after listId: String) -> String {
+        let ids = model.library.lists.map(\.id)
+        guard !ids.isEmpty else { return listId }
+        let i = target(listId).flatMap(ids.firstIndex(of:)) ?? -1
+        return ids[(i + 1) % ids.count]
+    }
+}
+
 struct QuickEntryView: View {
     @Environment(AppModel.self) private var model
     let close: () -> Void
     @State private var line = ""
     @AppStorage(MacPrefs.quickEntryList) private var listId = ""
-    @FocusState private var focused: Bool
 
-    private var target: String? {
-        model.library.list(listId)?.id ?? model.library.lists.first?.id
-    }
+    private var smart: SmartLine { SmartLine(model: model) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
-                TextField("New task — try “Call the dentist tomorrow 9:00 !”", text: $line)
-                    .textFieldStyle(.plain).font(.title3)
-                    .focused($focused)
-                    .onSubmit(add)
+        let parsed = smart.parsed(line)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
+                SmartField(text: $line, tokens: parsed.tokens, fontSize: 21, label: String(localized: "New Task"),
+                           submit: { add(andOpen: $0) }, tab: { listId = smart.nextList(after: listId) }, cancel: close)
+                    .overlay(alignment: .leading) {
+                        if line.isEmpty {
+                            Text("New task — try “Call the dentist tomorrow 9:00 !”")
+                                .font(.system(size: 21)).foregroundStyle(.tertiary).lineLimit(1)
+                                .padding(.leading, 6).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
             }
-            HStack {
-                Picker(selection: Binding { target ?? "" } set: { listId = $0 }) {
-                    ForEach(model.library.lists) { l in Text(verbatim: l.name).tag(l.id) }
-                } label: { Text("List") }
-                .fixedSize()
+            .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 12)
+
+            HStack(spacing: 6) {
+                chips(parsed)
+                Spacer(minLength: 8)
+                ListPopUp(listId: $listId)
+            }
+            .frame(height: 24)
+            .padding(.leading, 62).padding(.trailing, 18).padding(.bottom, 14)
+
+            Divider()
+            HStack(spacing: 18) {
+                hint("↩", "Add")
+                hint("⌘↩", "Add and open in remio")
+                hint("⇥", "List")
                 Spacer()
-                Text("Return adds · Esc closes").font(.caption).foregroundStyle(.secondary)
+                hint("esc", "Close")
             }
+            .padding(.horizontal, 18).padding(.vertical, 9)
+            .background(Color.primary.opacity(0.025))
         }
-        .padding(.horizontal, 18).padding(.vertical, 14)
-        .frame(width: 620)
-        .onAppear { focused = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in focused = true }
+        .frame(width: 680)
+        .background(.regularMaterial)
+        .clipShape(.rect(cornerRadius: 22))
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(EK.line, lineWidth: 0.5) }
     }
 
-    private func add() {
+    @ViewBuilder
+    private func chips(_ p: SmartParsed) -> some View {
+        if let day = p.remindDate {
+            let date = day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.defaultDigits))
+            chip(p.remindTime.map { String(localized: "\(date) at \(DateText.time($0))") } ?? date,
+                 symbol: "calendar", kind: .when)
+        }
+        if let rule = p.repeatRule { chip(DateText.rule(rule), symbol: "repeat", kind: .repetition) }
+        ForEach(p.tags, id: \.self) { chip("#" + $0, kind: .tag) }
+        if let priority = p.priority {
+            chip(priority == 3 ? String(localized: "High priority") : priority == 2 ? String(localized: "Medium priority") : String(localized: "Low priority"))
+        }
+    }
+
+    private func chip(_ text: String, symbol: String? = nil, kind: SmartToken.Kind? = nil) -> some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(verbatim: text)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(kind?.ink ?? .primary)
+        .lineLimit(1)
+        .padding(.horizontal, 10).padding(.vertical, 3)
+        .background(kind?.fill ?? EK.fill, in: .capsule)
+    }
+
+    private func hint(_ key: String, _ text: LocalizedStringKey) -> some View {
+        HStack(spacing: 5) {
+            Text(verbatim: key)
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background(EK.fill, in: .rect(cornerRadius: 4))
+            Text(text)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+    }
+
+    private func add(andOpen: Bool) {
         let text = line.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty, let target else { return }
-        _ = model.addSmartTask(text, to: target)
+        guard !text.isEmpty, let target = smart.target(listId),
+              let id = model.addSmartTask(text, to: target) else { return }
         line = ""
         close()
+        if andOpen { QuickEntry.shared.open(id) }
     }
 }
 #endif

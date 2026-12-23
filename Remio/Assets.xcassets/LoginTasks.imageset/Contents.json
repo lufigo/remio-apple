@@ -1,0 +1,45 @@
+{
+  "images" : [
+    {
+      "idiom" : "mac",
+      "scale" : "2x",
+      "filename" : "tasks-en-light.jpg"
+    },
+    {
+      "idiom" : "mac",
+      "scale" : "2x",
+      "filename" : "tasks-en-dark.jpg",
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ]
+    },
+    {
+      "idiom" : "mac",
+      "scale" : "2x",
+      "filename" : "tasks-cs-light.jpg",
+      "locale" : "cs"
+    },
+    {
+      "idiom" : "mac",
+      "scale" : "2x",
+      "filename" : "tasks-cs-dark.jpg",
+      "locale" : "cs",
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ]
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "localizable" : true
+  }
+}

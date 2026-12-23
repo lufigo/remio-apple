@@ -17,6 +17,16 @@ final class AppUpdater {
     var checksAutomatically = false {
         didSet { applyAutomaticChecks() }
     }
+    var downloadsAutomatically = false {
+        didSet { applyAutomaticDownloads() }
+    }
+    private(set) var lastCheck: Date?
+    /// "Version 1.2.0 · checked today at 9:12".
+    var statusLine: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        guard let lastCheck else { return String(localized: "Version \(v)") }
+        return String(localized: "Version \(v) · checked \(lastCheck.formatted(.relative(presentation: .named)))")
+    }
     /// Whether the app also takes beta versions (the `beta` channel of the feed). A beta build starts with it on, so whoever
     /// installed a beta keeps getting the next one; turning it off waits for the next final version, it never goes back.
     var takesBetas = AppUpdater.betaDefault {
@@ -44,9 +54,12 @@ final class AppUpdater {
         controller = SPUStandardUpdaterController(startingUpdater: isAvailable, updaterDelegate: channels, userDriverDelegate: nil)
         guard isAvailable else { return }
         checksAutomatically = controller.updater.automaticallyChecksForUpdates
+        downloadsAutomatically = controller.updater.automaticallyDownloadsUpdates
+        lastCheck = controller.updater.lastUpdateCheckDate
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
             let can = updater.canCheckForUpdates
-            Task { @MainActor in self?.canCheck = can }
+            let last = updater.lastUpdateCheckDate
+            Task { @MainActor in self?.canCheck = can; self?.lastCheck = last }
         }
     }
 
@@ -56,8 +69,14 @@ final class AppUpdater {
             controller.updater.automaticallyChecksForUpdates = checksAutomatically
         }
     }
+    private func applyAutomaticDownloads() {
+        if isAvailable, controller.updater.automaticallyDownloadsUpdates != downloadsAutomatically {
+            controller.updater.automaticallyDownloadsUpdates = downloadsAutomatically
+        }
+    }
     #else
     private init() { isAvailable = false }
+    private func applyAutomaticDownloads() {}
     func check() {}
     private func applyAutomaticChecks() {}
     #endif

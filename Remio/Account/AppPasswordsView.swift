@@ -59,10 +59,19 @@ struct AppPasswordsView: View {
                         #endif
                         .submitLabel(.done)
                         .onSubmit(create)
+                    #if os(macOS)
+                    HStack {
+                        Spacer()
+                        Button("Install Profile", systemImage: "gear.badge.checkmark", action: installProfile)
+                        Button("Create Password", action: create).buttonStyle(.borderedProminent)
+                    }
+                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    #else
                     Button("Create Password", action: create)
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
                     Button("Install Profile", systemImage: "gear.badge.checkmark", action: installProfile)
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    #endif
                 } header: {
                     Text("New Password")
                 } footer: {
@@ -75,17 +84,15 @@ struct AppPasswordsView: View {
                 Section("Connected Apps") {
                     if state.items.isEmpty { Text("None yet.").foregroundStyle(.secondary) }
                     ForEach(state.items) { item in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.name)
-                            Text("Last used: \(used(item.lastUsedAt))").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .swipeActions { Button("Revoke", role: .destructive) { revoking = item } }
-                        .contextMenu { Button("Revoke", systemImage: "xmark.circle", role: .destructive) { revoking = item } }
+                        row(item)
                         // on iPad the question points at the row it is about
                         .confirmationDialog(Text("Revoke the password for “\(item.name)”?"),
                                             isPresented: Binding(get: { revoking?.id == item.id }, set: { if !$0 { revoking = nil } }),
                                             titleVisibility: .visible) {
-                            Button("Revoke", role: .destructive) { revoke(item) }
+                            Button(Self.revokeTitle, role: .destructive) { revoke(item) }
+                            #if os(macOS)
+                            Button("Keep", role: .cancel) {}
+                            #endif
                         } message: {
                             Text("The app stops syncing right away. To connect it again, create a new password.")
                         }
@@ -102,9 +109,38 @@ struct AppPasswordsView: View {
         .sheet(item: $fresh) { p in FreshPasswordSheet(password: p) }
     }
 
+    #if os(macOS)
+    private static let revokeTitle: LocalizedStringKey = "Revoke Password"
+    #else
+    private static let revokeTitle: LocalizedStringKey = "Revoke"
+    #endif
+
+    private func row(_ item: AppPassword) -> some View {
+        let text = VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: item.name)
+            Text("Last used: \(used(item.lastUsedAt))").font(.footnote).foregroundStyle(.secondary)
+        }
+        #if os(macOS)
+        return HStack {
+            text
+            Spacer()
+            Button("Revoke…") { revoking = item }
+        }
+        #else
+        return text
+            .swipeActions { Button("Revoke", role: .destructive) { revoking = item } }
+            .contextMenu { Button("Revoke", systemImage: "xmark.circle", role: .destructive) { revoking = item } }
+        #endif
+    }
+
     private func copyRow(_ label: LocalizedStringKey, _ value: String) -> some View {
         LabeledContent(label) {
             Text(verbatim: value).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+            #if os(macOS)
+            Button { copy(value, secret: false) } label: { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Copy"))
+            #endif
         }
         .contextMenu { Button("Copy", systemImage: "doc.on.doc") { copy(value, secret: false) } }
         .accessibilityAction(named: "Copy") { copy(value, secret: false) }
@@ -220,6 +256,27 @@ private struct FreshPasswordSheet: View {
     @State private var copied = false
 
     var body: some View {
+        #if os(macOS)
+        MacSheetFrame(title: "Password for “\(password.name)”", width: 400) {
+            Text(verbatim: password.password)
+                .font(.title2.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity)
+                .accessibilityLabel(Text(verbatim: password.password.replacingOccurrences(of: "-", with: " ")))
+            Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                copy(password.password, secret: true)
+                copied = true
+            }
+            .frame(maxWidth: .infinity)
+            Text("You can see the password only now, remio does not keep it. Enter it in the app instead of your account password.")
+                .font(.caption).foregroundStyle(.secondary)
+            EKGroup(heading: nil) {
+                EKValueRow(label: "Server") { Text(verbatim: password.serverURL).textSelection(.enabled).lineLimit(1) }
+                EKValueRow(label: "User Name") { Text(verbatim: password.username).textSelection(.enabled).lineLimit(1) }
+            }
+        } actions: {
+            Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+        }
+        .interactiveDismissDisabled()
+        #else
         NavigationStack {
             List {
                 Section {
@@ -245,6 +302,7 @@ private struct FreshPasswordSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .interactiveDismissDisabled()
+        #endif
     }
 }
 

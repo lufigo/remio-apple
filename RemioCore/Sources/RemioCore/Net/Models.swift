@@ -62,6 +62,15 @@ public struct AuthConfig: Codable, Hashable, Sendable {
 
 public struct Health: Codable, Sendable { public var version: String? }
 
+public struct UserDevice: Codable, Sendable, Identifiable, Hashable {
+    public var id: String
+    public var name: String?
+    public var platform: String
+    public var appVersion: String?
+    public var lastSyncAt: String?
+    enum CodingKeys: String, CodingKey { case id, name, platform, appVersion = "app_version", lastSyncAt = "last_sync_at" }
+}
+
 public struct DeviceInfo: Codable, Hashable, Sendable {
     public var name: String
     public var platform: String

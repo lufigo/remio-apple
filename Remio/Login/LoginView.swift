@@ -10,12 +10,12 @@ struct LoginView: View {
     @State private var restoring = false
 
     var body: some View {
-        NavigationStack {
+        container {
             Group {
                 if let server {
                     SignInView(server: server, onChangeServer: { self.server = nil })
                 } else if restoring {
-                    ProgressView()
+                    progress
                 } else {
                     ServerStepView(initial: model.serverURL.map(ServerAddress.display) ?? "") { server = $0 }
                 }
@@ -30,15 +30,31 @@ struct LoginView: View {
             restoring = false
         }
     }
+
+    @ViewBuilder private func container(@ViewBuilder _ content: () -> some View) -> some View {
+        #if os(macOS)
+        content().background(MacLoginWindow()).toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        #else
+        content()
+        #endif
+    }
+
+    private var progress: some View {
+        #if os(macOS)
+        ProgressView().frame(width: MacLoginStyle.size.width, height: MacLoginStyle.size.height)
+        #else
+        ProgressView()
+        #endif
+    }
 }
 
 struct ServerStepView: View {
-    @Environment(AppModel.self) private var model
-    @State private var address: String
+    @Environment(AppModel.self) var model
+    @State var address: String
     let onFound: (ServerProbe) -> Void
-    @State private var busy = false
-    @State private var error: LocalizedStringResource?
-    @FocusState private var focused: Bool
+    @State var busy = false
+    @State var error: LocalizedStringResource?
+    @FocusState var focused: Bool
 
     init(initial: String, onFound: @escaping (ServerProbe) -> Void) {
         _address = State(initialValue: initial)
@@ -46,46 +62,50 @@ struct ServerStepView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Brand().padding(.top, 24)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Connect to your server").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    Text("remio keeps your data on your own remio server. Its administrator gives you the address.")
-                        .foregroundStyle(.secondary)
-                }
-                FieldBox(label: "Server address", invalid: error != nil) {
-                    TextField(text: $address, prompt: Text(verbatim: "remio.example.com")) { Text("Server address") }
-                        .keyboard(.url)
-                        .textContentType(.URL)
-                        .capitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.continue)
-                        .focused($focused)
-                        .onSubmit(check)
-                        .onChange(of: address) { error = nil }
-                }
-                if let error { MessageBox(text: error) }
-                Text("Encrypted connection only (HTTPS). The app remembers the address.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button(action: check) {
-                    HStack { if busy { ProgressView().tint(.white) }; Text("Continue") }.frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
-                Link(destination: URL(string: "https://github.com/lufigo/remio#readme")!) {
-                    Text("No server? How to install one").frame(maxWidth: .infinity)
-                }
-                .font(.subheadline)
-            }
-            .padding(20)
-            .readableColumn()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onAppear { if address.isEmpty { focused = true } }
+        #if os(macOS)
+        macBody
+        #else
+        phoneBody
+        #endif
     }
 
-    private func check() {
+    #if os(iOS)
+    private var phoneBody: some View {
+        PhoneLoginShell(compact: focused || error != nil, lower: true) {
+            LoginTitle(title: "Connect to your server",
+                       lead: Text("remio keeps your data on your own remio server. Its administrator gives you the address."))
+            FieldBox(label: "Server address", invalid: error != nil, focused: focused) {
+                TextField(text: $address, prompt: Text(verbatim: "remio.example.com")) { Text("Server address") }
+                    .keyboard(.url)
+                    .textContentType(.URL)
+                    .capitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.continue)
+                    .focused($focused)
+                    .onSubmit(check)
+                    .onChange(of: address) { error = nil }
+            }
+            .padding(.top, 12)
+            Text("Encrypted connection only (HTTPS). The app remembers the address.")
+                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 10)
+            if let error { MessageBox(text: error).padding(.top, 12) }
+            Button(action: check) {
+                HStack { if busy { ProgressView().tint(.white) }; Text("Continue") }
+            }
+            .buttonStyle(LoginButtonStyle())
+            .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
+            .padding(.top, 14)
+        } foot: {
+            if !focused {
+                Link("No server? How to install one", destination: URL(string: "https://github.com/lufigo/remio#readme")!)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: touchTarget)
+            }
+        }
+    }
+    #endif
+
+    func check() {
         guard !busy else { return }
         busy = true
         error = nil
@@ -97,59 +117,61 @@ struct ServerStepView: View {
 }
 
 struct SignInView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.webAuthenticationSession) private var webAuth
+    @Environment(AppModel.self) var model
+    @Environment(\.webAuthenticationSession) var webAuth
     let server: ServerProbe
     let onChangeServer: () -> Void
 
-    @State private var email = ""
-    @State private var password = ""
-    @State private var busy = false
-    @State private var error: LocalizedStringResource?
-    @State private var notice: LocalizedStringResource?
-    @State private var unverified = false
-    @State private var forgot = false
-    @State private var registering = false
-    @FocusState private var focus: Field?
-    private enum Field { case email, password }
+    @State var email = ""
+    @State var password = ""
+    @State var busy = false
+    @State var error: LocalizedStringResource?
+    @State var notice: LocalizedStringResource?
+    @State var unverified = false
+    @State var forgot = false
+    @State var registering = false
+    @FocusState var focus: Field?
+    enum Field { case email, password }
 
-    private var cfg: AuthConfig { server.config }
-    private var canSubmit: Bool { !busy && !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty }
+    var cfg: AuthConfig { server.config }
+    var canSubmit: Bool { !busy && !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(model.expired ? "Sign in again" : "Sign in").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    if model.expired {
-                        Text("Your session has ended. Changes saved on this device are sent after you sign in.").foregroundStyle(.secondary)
-                    }
-                }
-                serverRow
-                if cfg.local { form }
-                if let notice { MessageBox(text: notice, kind: .notice) }
-                if let error { MessageBox(text: error) }
-                if unverified && cfg.mail {
-                    Button("Send the confirmation link again") { resend() }.font(.subheadline)
-                }
-                buttons
-                if cfg.local && cfg.registration {
-                    HStack(spacing: 4) {
-                        Text("No account?").foregroundStyle(.secondary)
-                        Button("Create account") { registering = true }.fontWeight(.semibold)
-                    }
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                }
-                if !cfg.local && cfg.provider == nil {
-                    MessageBox(text: "This server offers no way to sign in from the app. Contact its administrator.")
-                }
+        #if os(macOS)
+        macBody
+        #else
+        phoneBody
+        #endif
+    }
+
+    #if os(iOS)
+    private var phoneBody: some View {
+        PhoneLoginShell(compact: focus != nil || error != nil) {
+            LoginTitle(title: model.expired ? "Sign in again" : "Welcome back",
+                       lead: Text(model.expired ? "Your session has ended. Changes saved on this device are sent after you sign in."
+                                  : "Your tasks and plans are waiting."))
+            if cfg.local { form }
+            if let notice { MessageBox(text: notice, kind: .notice).padding(.top, 12) }
+            if let error { MessageBox(text: error).padding(.top, 12) }
+            if unverified && cfg.mail {
+                Button("Send the confirmation link again") { resend() }.font(.subheadline).frame(minHeight: touchTarget)
             }
-            .padding(20)
-            .readableColumn()
+            buttons
+            if cfg.local && cfg.registration {
+                HStack(spacing: 4) {
+                    Text("No account?").foregroundStyle(.secondary)
+                    Button("Create account") { registering = true }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, minHeight: touchTarget)
+            }
+            if !cfg.local && cfg.provider == nil {
+                MessageBox(text: "This server offers no way to sign in from the app. Contact its administrator.").padding(.top, 12)
+            }
+        } foot: {
+            // the keyboard takes its place
+            if focus == nil { serverChip }
         }
-        .scrollDismissesKeyboard(.interactively)
         .onChange(of: email) { error = nil; unverified = false }
         .onChange(of: password) { error = nil }
         .alert(Text("Forgot password"), isPresented: $forgot) { forgotButtons } message: { forgotText }
@@ -161,25 +183,23 @@ struct SignInView: View {
         }
     }
 
-    private var serverRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: server.host).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                if let v = server.version { Text("Server found · version \(v)").font(.caption).foregroundStyle(.secondary) }
-                else { Text("Server found").font(.caption).foregroundStyle(.secondary) }
-            }
-            Spacer()
-            Button("Change", action: onChangeServer).font(.subheadline.weight(.semibold))
+    private var serverChip: some View {
+        HStack(spacing: 8) {
+            Circle().fill(.green).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(verbatim: server.host).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 4)
+            Button("Change", action: onChangeServer).fontWeight(.semibold)
+                .frame(minWidth: touchTarget, minHeight: touchTarget)
                 .accessibilityLabel(Text("Change server"))
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
+        .font(.footnote).foregroundStyle(.secondary)
+        .padding(.leading, 14).padding(.trailing, 8)
+        .background(Color.primary.opacity(0.05), in: .capsule)
     }
 
     @ViewBuilder private var form: some View {
-        FieldBox(label: "Email", invalid: error != nil) {
-            TextField("Email", text: $email)
+        FieldBox(label: "Email", invalid: error != nil, focused: focus == .email) {
+            TextField(text: $email, prompt: Text("name@example.com")) { Text("Email") }
                 .keyboard(.email)
                 .textContentType(.username)
                 .capitalization(.never)
@@ -188,42 +208,43 @@ struct SignInView: View {
                 .focused($focus, equals: .email)
                 .onSubmit { focus = .password }
         }
-        FieldBox(label: "Password", trailing: AnyView(Button("Forgot password?") { forgot = true }.font(.subheadline)), invalid: error != nil) {
+        .padding(.top, 12)
+        FieldBox(label: "Password", invalid: error != nil, focused: focus == .password) {
             PasswordInput(text: $password, submit: submit).focused($focus, equals: .password)
         }
+        .padding(.top, 12)
+        Button("Forgot password?") { forgot = true }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .trailing)
+            .padding(.horizontal, 4)
     }
 
     @ViewBuilder private var buttons: some View {
-        VStack(spacing: 12) {
-            if cfg.local {
-                Button(action: submit) {
-                    HStack { if busy { ProgressView().tint(.white) }; Text("Sign in") }.frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                .disabled(!canSubmit)
-                .keyboardShortcut(.defaultAction)
+        if cfg.local {
+            Button(action: submit) {
+                HStack { if busy { ProgressView().tint(.white) }; Text("Log in") }
             }
-            if let oidc = cfg.provider {
-                if cfg.local {
-                    HStack { line; Text("or").font(.subheadline).foregroundStyle(.secondary); line }.accessibilityHidden(true)
-                    Button { startOIDC(oidc) } label: { oidcLabel(oidc) }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).disabled(busy)
-                } else {
-                    Button { startOIDC(oidc) } label: { oidcLabel(oidc) }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).disabled(busy)
-                }
-            }
+            .buttonStyle(LoginButtonStyle())
+            .disabled(!canSubmit)
+            .padding(.top, error != nil || notice != nil ? 14 : 4)
+            .keyboardShortcut(.defaultAction)
         }
-        .padding(.top, 4)
+        if let oidc = cfg.provider, focus == nil {
+            if cfg.local {
+                HStack(spacing: 12) { line; Text("or").font(.footnote).foregroundStyle(.secondary); line }
+                    .padding(.top, 14).accessibilityHidden(true)
+            }
+            Button { startOIDC(oidc) } label: { Label { Text("Sign in with \(oidc.name)") } icon: { Image(systemName: "key") } }
+                .buttonStyle(LoginButtonStyle(prominent: !cfg.local))
+                .disabled(busy)
+                .padding(.top, 14)
+        }
     }
 
     private var line: some View { Rectangle().fill(Color.separatorLine).frame(height: 0.5) }
+    #endif
 
-    private func oidcLabel(_ oidc: OIDCConfig) -> some View {
-        Label { Text("Sign in with \(oidc.name)") } icon: { Image(systemName: "key") }.frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder private var forgotButtons: some View {
+    @ViewBuilder var forgotButtons: some View {
         if cfg.mail && !email.trimmingCharacters(in: .whitespaces).isEmpty {
             Button("Cancel", role: .cancel) {}
             Button("Send link") { sendReset() }
@@ -232,14 +253,14 @@ struct SignInView: View {
         }
     }
 
-    private var forgotText: Text {
+    var forgotText: Text {
         let e = email.trimmingCharacters(in: .whitespaces)
         if !cfg.mail { return Text("This server sends no emails. Ask its administrator for a link to set a new password.") }
         if e.isEmpty { return Text("Fill in the email of your account first.") }
         return Text("We'll send a link to set a new password to \(e) if it has an account. The link is valid for 24 hours.")
     }
 
-    private func submit() {
+    func submit() {
         guard canSubmit else { return }
         run {
             do {
@@ -259,7 +280,7 @@ struct SignInView: View {
         }
     }
 
-    private func resend() {
+    func resend() {
         run {
             try await model.resendVerification(server, email: email)
             notice = "The confirmation link is on its way."
@@ -267,7 +288,7 @@ struct SignInView: View {
         }
     }
 
-    private func startOIDC(_ oidc: OIDCConfig) {
+    func startOIDC(_ oidc: OIDCConfig) {
         run {
             let request: OIDCRequest
             do { request = try await OIDCRequest.make(oidc) } catch { throw APIError.network(String(describing: error)) }
@@ -298,3 +319,17 @@ struct SignInView: View {
 extension Error {
     var code: String? { (self as? APIError)?.code }
 }
+
+#if os(iOS)
+private struct LoginTitle: View {
+    let title: LocalizedStringKey
+    let lead: Text
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.title.weight(.heavy)).accessibilityAddTraits(.isHeader)
+            lead.font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}
+#endif

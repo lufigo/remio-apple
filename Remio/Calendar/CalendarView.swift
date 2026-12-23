@@ -263,6 +263,7 @@ struct CalendarView: View {
                 SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.system(size: 11.5))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(.bar) // the list scrolls under it
             }
             #endif
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)

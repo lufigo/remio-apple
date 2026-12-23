@@ -27,6 +27,8 @@ public actor APIClient {
     let session: URLSession
     let tokens: TokenStore
     private var refreshing: Task<Bool, Never>?
+    /// Whether the live stream of changes is open right now.
+    public internal(set) var liveConnected = false
     private let onSignedOut: @Sendable () -> Void
 
     public init(server: URL, tokens: TokenStore, session: URLSession = .shared, onSignedOut: @escaping @Sendable () -> Void = {}) {
@@ -98,6 +100,25 @@ public actor APIClient {
     public func registerPush(deviceId: String, token: String) async throws(APIError) {
         guard UUID(uuidString: deviceId) != nil else { throw .server(status: 400, code: "bad_id") } // never put an unchecked id in a path
         let _: Empty = try await send("PUT", "me/devices/\(deviceId)/push-token", body: ["provider": "apns", "token": token])
+    }
+
+    /// The devices signed in to the account (app passwords for calendar apps have their own list).
+    public func devices() async throws(APIError) -> [UserDevice] { try await send("GET", "me/devices") }
+
+    public func revokeDevice(_ id: String) async throws(APIError) {
+        guard UUID(uuidString: id) != nil else { throw .server(status: 400, code: "bad_id") }
+        let _: Empty = try await send("DELETE", "me/devices/\(id)")
+    }
+
+    /// The account's data as a zip (`GET /me/export`).
+    public func export() async throws(APIError) -> Data {
+        var (data, status) = try await perform("GET", "me/export", body: nil, auth: true)
+        if status == 401 {
+            guard await refresh() else { throw .signedOut }
+            (data, status) = try await perform("GET", "me/export", body: nil, auth: true)
+        }
+        guard (200..<300).contains(status) else { throw .server(status: status, code: status == 429 ? "rate" : "export") }
+        return data
     }
 
     /// Signs this device out on the server (best effort) and forgets the tokens.
