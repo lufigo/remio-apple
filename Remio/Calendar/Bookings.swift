@@ -163,7 +163,10 @@ struct CalPageRows: View {
             #endif
         }
         .buttonStyle(.plain)
-        .listRowBackground(RoundedRectangle(cornerRadius: 7).fill(page == p ? Color.primary.opacity(0.09) : .clear).padding(.horizontal, platformMac ? 8 : 4))
+        #if os(iOS)
+        // the Mac's fill is drawn above; a row background on top of it showed twice as strong
+        .listRowBackground(RoundedRectangle(cornerRadius: 7).fill(page == p ? Color.primary.opacity(0.09) : .clear).padding(.horizontal, 4))
+        #endif
         .accessibilityAddTraits(page == p ? .isSelected : [])
     }
 }

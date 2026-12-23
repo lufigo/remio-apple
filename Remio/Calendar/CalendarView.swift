@@ -338,6 +338,8 @@ struct CalendarView: View {
                     .gesture(swipe { step(by: $0) })
             case .month:
                 MonthGridView(month: day, handlers: handlers, onDay: { d in
+                    // the Mac: a click on a day offers a new event there (a change of `day` would drop the draft)
+                    if platformMac { handlers.create(.days(d, d)); return }
                     day = d
                     if compact { tab = .day }
                 }, compact: compact)
@@ -398,7 +400,12 @@ struct CalendarView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(macOS)
-        ToolbarItem(placement: .navigation) { macHeading }
+        // the month is a plain heading, without the glass macOS 26 puts under toolbar items
+        if #available(macOS 26, *) {
+            ToolbarItem(placement: .navigation) { macHeading }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .navigation) { macHeading }
+        }
         #endif
         if !compact {
             ToolbarItem(placement: .principal) {

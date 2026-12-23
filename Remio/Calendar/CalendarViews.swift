@@ -828,6 +828,7 @@ struct MonthGridView: View {
         .draftPopover(handlers, anchor: handlers.draft.wrappedValue.map { $0.allDay && $0.last == d } == true)
         .contentShape(.rect)
         .onTapGesture { onDay(d) }
+        .accessibilityAction { onDay(d) }
         .dropDestination(for: String.self) { payloads, _ in
             payloads.first.map { model.drop($0, on: d, notice: handlers.notice) } ?? false
         }
@@ -919,25 +920,43 @@ struct MiniMonth: View {
     @State private var month: String = CalDay.monthStart(CalDay.today())
 
     #if os(macOS)
+    /// The whole month with its days of work marked (MacKalMesic): today filled, the week of the shown day tinted, a dot
+    /// under a day with something on it.
     var body: some View {
-        // the week before the shown day and its own week
-        let first = addDays(CalDay.week(day)[0], -7)
-        let days = (0..<14).map { addDays(first, $0) }
+        let days = CalDay.monthGrid(month)
+        let busy = Set(byDay(occurrences(model.cal, days: days), days: days).filter { !$0.value.isEmpty }.keys)
+        let week = Set(CalDay.week(day))
         let today = CalDay.today()
         VStack(alignment: .leading, spacing: 4) {
-            Text(CalFormat.month(day)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 2) {
+                let title = CalFormat.month(month)
+                Text(verbatim: title.prefix(1).uppercased() + title.dropFirst()).font(.system(size: 12.5, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { month = CalDay.addMonths(month, -1) } label: { Image(systemName: "chevron.left").frame(width: 20, height: 18).contentShape(.rect) }
+                    .accessibilityLabel(Text("Previous Month"))
+                Button { month = CalDay.addMonths(month, 1) } label: { Image(systemName: "chevron.right").frame(width: 20, height: 18).contentShape(.rect) }
+                    .accessibilityLabel(Text("Next Month"))
+            }
+            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary)
+            .buttonStyle(.plain)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
                 // ids of their own, else the first week's numbers share them with the names and are not drawn
-                ForEach(0..<7, id: \.self) { i in Text(CalFormat.weekday(days[i]).prefix(2)).font(.system(size: 11)).foregroundStyle(.secondary) }
+                ForEach(0..<7, id: \.self) { i in
+                    Text(CalFormat.weekday(days[i]).prefix(2)).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                }
                 ForEach(days, id: \.self) { d in
                     let sel = d == day, isToday = d == today
-                    Button { day = d } label: {
+                    Button { day = d; month = CalDay.monthStart(d) } label: {
                         Text(CalFormat.dayNumber(d)).font(.system(size: 11, weight: isToday ? .bold : .regular).monospacedDigit())
-                            .foregroundStyle(isToday ? Color.white : .primary)
-                            .frame(width: 20, height: 20)
+                            .foregroundStyle(isToday ? Color.white : d.prefix(7) == month.prefix(7) ? .primary : Color.secondary.opacity(0.7))
+                            .frame(width: 22, height: 22)
                             .background(isToday ? calendarColor : sel ? Color.primary.opacity(0.14) : .clear, in: .circle)
+                            .overlay(alignment: .bottom) {
+                                Circle().fill(!busy.contains(d) ? Color.clear : isToday ? .white : .secondary).frame(width: 3, height: 3).padding(.bottom, 1)
+                            }
                             .frame(maxWidth: .infinity)
+                            .background(week.contains(d) ? Color.accentColor.opacity(0.10) : .clear)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -946,6 +965,8 @@ struct MiniMonth: View {
                 }
             }
         }
+        .onChange(of: day) { month = CalDay.monthStart(day) }
+        .onAppear { month = CalDay.monthStart(day) }
     }
     #else
     var body: some View {
