@@ -16,6 +16,47 @@ struct WorkHoursTimeline: View {
         return (0..<7).map { ((f + $0 + 5) % 7) + 1 }
     }
 
+    #if os(macOS)
+    /// Odd hours over the track, and a row for each day under a hairline (A2MacVolnyCas).
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 40 + 10 + 28 + 10, height: 0)
+                GeometryReader { geo in
+                    ForEach(Array(stride(from: 7, through: 21, by: 2)), id: \.self) { h in
+                        Text(CalFormat.time(instantOf("2001-01-01T" + clock(h * 60), nil)))
+                            .font(.system(size: 11).monospacedDigit()).foregroundStyle(EK.muted).fixedSize()
+                            .position(x: x(h * 60, geo.size.width), y: geo.size.height / 2)
+                    }
+                }
+                .frame(height: 18)
+            }
+            .accessibilityHidden(true)
+            ForEach(days, id: \.self) { d in
+                Rectangle().fill(EK.line).frame(height: 0.5)
+                macDay(d)
+            }
+        }
+    }
+
+    private func macDay(_ iso: Int) -> some View {
+        let key = String(iso)
+        let ranges = hours[key] ?? []
+        let name = Calendar.current.standaloneWeekdaySymbols[iso % 7].localizedCapitalized
+        return HStack(spacing: 10) {
+            Toggle(name, isOn: Binding(get: { !ranges.isEmpty }, set: { hours[key] = $0 ? [["09:00", "17:00"]] : nil }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(EK.accent)
+                .frame(width: 40, alignment: .leading)
+            Text(verbatim: Calendar.current.shortStandaloneWeekdaySymbols[iso % 7].localizedCapitalized)
+                .lineLimit(1).frame(width: 28, alignment: .leading).accessibilityHidden(true)
+            track(key, ranges)
+        }
+        .frame(minHeight: 54)
+    }
+    #else
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
@@ -49,38 +90,58 @@ struct WorkHoursTimeline: View {
                     .controlSize(.small)
             }
             .frame(width: Self.names)
-            GeometryReader { geo in
-                let w = geo.size.width
+            track(key, ranges)
+        }
+    }
+    #endif
+
+    private static let height: CGFloat = platformMac ? 34 : 30
+    private static let radius: CGFloat = platformMac ? 8 : 6
+
+    private func track(_ key: String, _ ranges: [[String]]) -> some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack(alignment: .leading) {
+                #if os(macOS)
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06))
-                    if ranges.isEmpty { Text("free").font(.caption).foregroundStyle(.secondary).padding(.leading, 8) }
-                    ForEach(Array(ranges.enumerated()), id: \.offset) { i, r in
-                        if r.count == 2 {
-                            let a = x(minutes(r[0]), w), b = x(minutes(r[1]), w)
-                            bar(key, i, r, width: max(14, b - a), track: w).offset(x: a)
-                        }
+                    EK.fill
+                    // a line every two hours
+                    ForEach(0..<8, id: \.self) { i in Rectangle().fill(EK.line).frame(width: 1).offset(x: w * CGFloat(i) / 8) }
+                }
+                .clipShape(.rect(cornerRadius: Self.radius))
+                if ranges.isEmpty { Text("free").foregroundStyle(EK.muted).padding(.leading, 12) }
+                #else
+                RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06))
+                if ranges.isEmpty { Text("free").font(.caption).foregroundStyle(.secondary).padding(.leading, 8) }
+                #endif
+                ForEach(Array(ranges.enumerated()), id: \.offset) { i, r in
+                    if r.count == 2 {
+                        let a = x(minutes(r[0]), w), b = x(minutes(r[1]), w)
+                        bar(key, i, r, width: max(14, b - a), track: w).offset(x: a)
                     }
                 }
             }
-            .frame(height: 30)
         }
+        .frame(height: Self.height)
     }
 
     private func bar(_ key: String, _ i: Int, _ r: [String], width: CGFloat, track: CGFloat) -> some View {
-        Text(verbatim: "\(r[0]) – \(r[1])")
-            .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
-            .frame(width: width, height: 30)
-            .background(Color.accentColor, in: .rect(cornerRadius: 6))
+        Text(verbatim: barText(r))
+            .font(platformMac ? .system(size: 12, weight: .semibold).monospacedDigit() : .caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: width, height: Self.height)
+            .background(platformMac ? Color(hex: "#0066cc") : Color.accentColor, in: .rect(cornerRadius: Self.radius))
             .gesture(drag(key, i, track: track) { from, to, d in
                 let shift = min(Self.last - to, max(Self.first - from, d))
                 return (from + shift, to + shift)
             })
             .overlay(alignment: .leading) {
-                handle.gesture(drag(key, i, track: track) { from, to, d in (min(to - 15, max(0, from + d)), to) })
+                handle(.leading).gesture(drag(key, i, track: track) { from, to, d in (min(to - 15, max(0, from + d)), to) })
             }
             .overlay(alignment: .trailing) {
-                handle.gesture(drag(key, i, track: track) { from, to, d in (from, max(from + 15, min(23 * 60 + 45, to + d))) })
+                handle(.trailing).gesture(drag(key, i, track: track) { from, to, d in (from, max(from + 15, min(23 * 60 + 45, to + d))) })
             }
+            .clipShape(.rect(cornerRadius: Self.radius))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Working Hours"))
             .accessibilityValue(Text(verbatim: "\(r[0]) – \(r[1])"))
@@ -89,9 +150,20 @@ struct WorkHoursTimeline: View {
             }
     }
 
-    private var handle: some View {
+    /// The end one drags: a dark strip at the edge on the Mac, a short white mark on touch.
+    private func handle(_ edge: Alignment) -> some View {
+        #if os(macOS)
+        Color(hex: "#004a94").frame(width: 5)
+            .frame(width: 14, height: Self.height, alignment: edge).contentShape(.rect)
+        #else
         Capsule().fill(.white.opacity(0.7)).frame(width: 3, height: 14)
             .frame(width: 14, height: 30).contentShape(.rect)
+        #endif
+    }
+
+    private func barText(_ r: [String]) -> String {
+        guard platformMac else { return "\(r[0]) – \(r[1])" }
+        return r.map { CalFormat.time(instantOf("2001-01-01T" + $0, nil)) }.joined(separator: " – ")
     }
 
     private func drag(_ key: String, _ i: Int, track: CGFloat, _ change: @escaping (Int, Int, Int) -> (Int, Int)) -> some Gesture {

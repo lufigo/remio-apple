@@ -10,6 +10,8 @@ struct EventDetailView: View {
     var onClose: (() -> Void)?
     /// The Mac's inspector changes the event in place of the detail instead of in a sheet.
     var onEdit: (() -> Void)?
+    /// The Mac's inspector names itself "Event"; the column of the day view does not (A2MacPozvanka, A2MacDen).
+    var heading = true
     @State private var editing = false
     @State private var asking = false
     /// "Find a Time" (D-108) open. Kept here: a sheet on a Section inside a List does not present reliably.
@@ -45,17 +47,13 @@ struct EventDetailView: View {
     }
 
     private func content(_ o: Occ) -> some View {
-        List {
-            Section {
-                EventHeader(o: o)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-            }
+        DetailCards(heading: heading) {
+            EventHeader(o: o)
+        } content: {
             if EventLinkRows.any(o) { Section { EventLinkRows(o: o) } }
             if let inv = o.invite { InviteAnswerSection(occ: o, invite: inv, organizer: attendees?.organizer?.displayName) }
             if !o.ev.busy, attendees?.attendees.isEmpty == false || !model.cal.guests(of: o.master.id).isEmpty || canInvite(o) {
-                AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found) { finding = true }
+                AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), counted: platformMac && !heading, query: $query, found: found) { finding = true }
             }
             Section {
                 let own = !o.ev.busy && !model.cal.canEditOcc(o)
@@ -66,7 +64,14 @@ struct EventDetailView: View {
             if !o.ev.notes.isEmpty, !o.ev.busy {
                 Section { EventRow(icon: "text.alignleft", title: o.ev.notes).textSelection(.enabled) }
             }
-            if !o.ev.busy { EventTasksSection(occ: o) }
+            if !o.ev.busy {
+                #if os(macOS)
+                // "Create Task" as the panel's other blue rows; linked tasks keep their own plain style
+                EventTasksSection(occ: o).menuStyle(.button).buttonStyle(PanelActionStyle()).menuIndicator(.hidden)
+                #else
+                EventTasksSection(occ: o)
+                #endif
+            }
             if !o.ev.busy, !model.cal.isMember(o) || !model.cal.canEditOcc(o), o.invite == nil, !model.cal.writable.isEmpty {
                 Section {
                     Menu {
@@ -74,8 +79,9 @@ struct EventDetailView: View {
                             Button(c.name) { model.copyOcc(o, to: c.id) }
                         }
                     } label: {
-                        Label("Copy to…", systemImage: "doc.on.doc").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
+                        ActionLabel(icon: "doc.on.doc", title: "Copy to…").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                     }
+                    .panelMenu()
                 } footer: {
                     Text("A copy of this occurrence in a calendar of yours, as an event of its own.")
                 }
@@ -84,11 +90,13 @@ struct EventDetailView: View {
                 Section {
                     Button(role: .destructive) {
                         if o.recurring { asking = true } else { delete(o, nil) }
-                    } label: { Label("Delete Event", systemImage: "trash").frame(maxWidth: .infinity, alignment: .leading) }
+                    } label: { DeleteLabel() }
+                    #if os(macOS)
+                    .buttonStyle(.plain)
+                    #endif
                 }
             }
         }
-        .groupedList()
         .task(id: attendeeKey(o)) { await loadAttendees(o) }
         .task(id: query) { await find() }
         .confirmationDialog("This is a repeating event.", isPresented: $asking, titleVisibility: .visible) {
@@ -132,6 +140,129 @@ struct EventDetailView: View {
     }
 }
 
+/// The head and the sections of the detail: the design's cards in the Mac's panel (A2MacPozvanka, A2MacDen), an inset
+/// grouped list on touch.
+private struct DetailCards<Head: View, Content: View>: View {
+    let heading: Bool
+    @ViewBuilder var head: Head
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            if heading {
+                Text("Event").font(.system(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: heading ? 8 : 12) {
+                    head.padding(.bottom, heading ? 4 : 0)
+                    ForEach(sections: content) { s in
+                        if !s.content.isEmpty {
+                            VStack(alignment: .leading, spacing: 5) {
+                                if !s.header.isEmpty {
+                                    s.header.font(.system(size: 11, weight: .semibold)).foregroundStyle(EK.muted).padding(.horizontal, EK.pad)
+                                }
+                                EKGroup { ForEach(s.content) { row in EKRow { row } } }
+                                if !s.footer.isEmpty {
+                                    s.footer.font(.system(size: 11)).foregroundStyle(EK.muted).padding(.horizontal, EK.pad)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.top, heading ? 0 : 14).padding(.bottom, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .font(.system(size: 13))
+        .tint(EK.accent)
+        .background(EK.ground)
+        #else
+        List {
+            Section {
+                head
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            }
+            content
+        }
+        .listStyle(.insetGrouped)
+        #endif
+    }
+}
+
+/// A row that adds or does something: the design's blue row on the Mac, a Label on touch.
+private struct ActionLabel: View {
+    let icon: String
+    let title: LocalizedStringKey
+
+    var body: some View {
+        #if os(macOS)
+        EKActionLabel(icon: icon, title: title)
+        #else
+        Label(title, systemImage: icon)
+        #endif
+    }
+}
+
+private struct DeleteLabel: View {
+    var body: some View {
+        #if os(macOS)
+        HStack(spacing: 9) {
+            Image(systemName: "trash").frame(width: 15).accessibilityHidden(true)
+            Text("Delete Event")
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Color.adaptive(light: "#b3261e", dark: "#ff7b72"))
+        .contentShape(.rect)
+        #else
+        Label("Delete Event", systemImage: "trash").frame(maxWidth: .infinity, alignment: .leading)
+        #endif
+    }
+}
+
+#if os(macOS)
+private struct PanelActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(EK.accent)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+    }
+}
+#endif
+
+private extension View {
+    /// A menu that is a row of a card on the Mac.
+    @ViewBuilder func panelMenu() -> some View {
+        #if os(macOS)
+        menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        #else
+        self
+        #endif
+    }
+}
+
+/// The initial of a person in a circle, at the design's size in the Mac's panel.
+private struct PersonDot: View {
+    let name: String
+    let color: Color
+
+    var body: some View {
+        #if os(macOS)
+        Text(verbatim: String(name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+            .font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            .frame(width: 22, height: 22).background(color, in: .circle).accessibilityHidden(true)
+        #else
+        Avatar(name: name, color: color)
+        #endif
+    }
+}
+
 /// My own alerts on an event I cannot edit (a read-only member, an invited guest): remove one, add one of the usual
 /// offsets, at most five (D-092).
 private struct OwnAlarmsRows: View {
@@ -144,7 +275,8 @@ private struct OwnAlarmsRows: View {
         let choices = (occ.allDay ? allDayAlarms : timedAlarms).filter { !offsets.contains($0) }
         ForEach(alarms) { a in
             HStack {
-                Label(a.offsetMin.map { CalFormat.alarm($0, allDay: occ.allDay) } ?? a.at ?? "", systemImage: "bell")
+                let text = a.offsetMin.map { CalFormat.alarm($0, allDay: occ.allDay) } ?? a.at ?? ""
+                if platformMac { EventRow(icon: "bell", title: text) } else { Label(text, systemImage: "bell") }
                 Spacer()
                 Button {
                     model.setAlarms(eventId: occ.master.id, calendarId: occ.master.calendarId, offsets: offsets.filter { $0 != a.offsetMin })
@@ -161,8 +293,9 @@ private struct OwnAlarmsRows: View {
                     }
                 }
             } label: {
-                Label("Add Alert", systemImage: "bell.badge").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
+                ActionLabel(icon: "bell.badge", title: "Add Alert").frame(minHeight: touchTarget, alignment: .leading).contentShape(.rect)
             }
+            .panelMenu()
         }
     }
 }
@@ -176,28 +309,47 @@ private struct InviteAnswerSection: View {
 
     var body: some View {
         Section {
-            Picker("Your Answer", selection: Binding(get: { invite.response }, set: { model.respond(invite, response: $0) })) {
-                Text("Accept").tag(CalResponse.accepted)
-                Text("Maybe").tag(CalResponse.tentative)
-                Text("Decline").tag(CalResponse.declined)
-                if invite.response == .needsAction { Text("No answer").tag(CalResponse.needsAction) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(Text("Your Answer"))
-            .frame(minHeight: touchTarget)
-            Picker("Show In", selection: Binding(get: { invite.displayCalendarId ?? "" }, set: { model.showInvite(invite, in: $0.isEmpty ? nil : $0) })) {
-                Text("Default Calendar").tag("")
-                ForEach(model.cal.calendars.filter { $0.role == .owner }) { c in
-                    HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
+            #if os(macOS)
+            answer.controlSize(.small).fixedSize().frame(maxWidth: .infinity, minHeight: touchTarget)
+            HStack(spacing: 9) {
+                Text("Show In")
+                Spacer(minLength: 8)
+                let shown = model.cal.calendars.first { $0.id == invite.displayCalendarId }
+                EKPopUp(value: shown?.name ?? String(localized: "Default Calendar"), dot: shown?.tint, label: "Show In") {
+                    showIn.pickerStyle(.inline).labelsHidden()
                 }
             }
+            #else
+            answer.frame(minHeight: touchTarget)
+            showIn
+            #endif
         } header: {
             Text("Your Answer")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let organizer { Text("Invited by \(organizer)") }
                 if !occ.master.attendeesEdit { Text("The organizer does not let attendees change the event. Your alerts are your own.") }
+            }
+        }
+    }
+
+    private var answer: some View {
+        Picker("Your Answer", selection: Binding(get: { invite.response }, set: { model.respond(invite, response: $0) })) {
+            Text("Accept").tag(CalResponse.accepted)
+            Text("Maybe").tag(CalResponse.tentative)
+            Text("Decline").tag(CalResponse.declined)
+            if invite.response == .needsAction { Text("No answer").tag(CalResponse.needsAction) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel(Text("Your Answer"))
+    }
+
+    private var showIn: some View {
+        Picker("Show In", selection: Binding(get: { invite.displayCalendarId ?? "" }, set: { model.showInvite(invite, in: $0.isEmpty ? nil : $0) })) {
+            Text("Default Calendar").tag("")
+            ForEach(model.cal.calendars.filter { $0.role == .owner }) { c in
+                HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
             }
         }
     }
@@ -209,6 +361,8 @@ private struct AttendeesSection: View {
     let occ: Occ
     let attendees: EventAttendees?
     let canInvite: Bool
+    /// The Mac's day view says how many there are (A2MacDen).
+    let counted: Bool
     @Binding var query: String
     let found: [Person]?
     /// Opens "Find a Time" (D-108).
@@ -228,7 +382,8 @@ private struct AttendeesSection: View {
         Section {
             rows
         } header: {
-            Text("Attendees")
+            let count = (attendees?.attendees.count ?? 0) + guests.count
+            if counted, count > 0 { Text("Attendees · \(count)") } else { Text("Attendees") }
         } footer: {
             if let mailError { Text(verbatim: mailError).foregroundStyle(.red) }
         }
@@ -238,8 +393,8 @@ private struct AttendeesSection: View {
     @ViewBuilder private var rows: some View {
         Group {
             if let o = attendees?.organizer {
-                HStack(spacing: 10) {
-                    Avatar(name: o.displayName, color: .accentColor)
+                HStack(spacing: platformMac ? 9 : 10) {
+                    PersonDot(name: o.displayName, color: platformMac ? Color(hex: "#0066cc") : .accentColor)
                     Text(o.displayName).lineLimit(1)
                     Spacer(minLength: 8)
                     Text("Organizer").foregroundStyle(.secondary)
@@ -247,11 +402,11 @@ private struct AttendeesSection: View {
                 .frame(minHeight: touchTarget)
             }
             ForEach(attendees?.attendees ?? []) { a in
-                HStack(spacing: 10) {
-                    Avatar(name: a.displayName, color: .green)
+                HStack(spacing: platformMac ? 9 : 10) {
+                    PersonDot(name: a.displayName, color: platformMac ? Color(hex: "#1b7a37") : .green)
                     Group { if a.userId == model.userId { Text("\(a.displayName) (you)") } else { Text(verbatim: a.displayName) } }.lineLimit(1)
                     Spacer(minLength: 8)
-                    ResponseLabel(response: CalResponse.of(a.response)).font(.footnote)
+                    ResponseLabel(response: CalResponse.of(a.response)).font(platformMac ? .system(size: 11.5) : .footnote)
                     if canInvite {
                         Button { model.uninvite(a.userId, from: occ) } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
@@ -265,28 +420,34 @@ private struct AttendeesSection: View {
             // Find a Time (D-108): for anyone who may move a timed event, the organizer or an attendee allowed to edit
             if attendees?.attendees.isEmpty == false, !occ.allDay, model.cal.canEditOcc(occ) {
                 Button(action: onFindTime) {
-                    Label("Find a Time", systemImage: "calendar.badge.clock").frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
+                    ActionLabel(icon: "calendar.badge.clock", title: "Find a Time").frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
                 }
+                #if os(macOS)
+                .buttonStyle(.plain)
+                #endif
             }
             if canInvite {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                     TextField("Invite People from remio or by Email", text: $query)
+                        #if os(macOS)
+                        .textFieldStyle(.plain).labelsHidden()
+                        #endif
                         .autocorrectionDisabled()
                         .capitalization(.never)
                 }
                 .frame(minHeight: touchTarget)
                 ForEach(guests) { g in
-                HStack(spacing: 10) {
+                HStack(spacing: platformMac ? 9 : 10) {
                     Image(systemName: "envelope.fill").font(.footnote).foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28).background(Circle().fill(.quaternary)).accessibilityHidden(true)
+                        .frame(width: platformMac ? 22 : 28, height: platformMac ? 22 : 28).background(Circle().fill(.quaternary)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: g.name ?? g.email).lineLimit(1)
                         Group { if let _ = g.name { Text(verbatim: g.email) } else { Text("Invited by email") } }
                             .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    ResponseLabel(response: g.response).font(.footnote)
+                    ResponseLabel(response: g.response).font(platformMac ? .system(size: 11.5) : .footnote)
                     if canInvite {
                         Button { model.removeGuest(g) } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: touchTarget, minHeight: touchTarget)
@@ -300,7 +461,7 @@ private struct AttendeesSection: View {
             }
             ForEach(found ?? []) { p in
                     HStack {
-                        Avatar(name: p.displayName, color: .green)
+                        PersonDot(name: p.displayName, color: platformMac ? Color(hex: "#1b7a37") : .green)
                         Text(p.displayName)
                         Spacer()
                         Button("Invite") { model.invite(p.id, to: occ); query = "" }.buttonStyle(.borderless)
@@ -330,7 +491,16 @@ private struct AttendeesSection: View {
                     }
                 }
                 if attendees?.attendees.isEmpty == false {
-                    Toggle("Attendees Can Edit the Event", isOn: Binding(get: { occ.master.attendeesEdit }, set: { model.setAttendeesEdit(occ, $0) }))
+                    let attendeesEdit = Binding(get: { occ.master.attendeesEdit }, set: { model.setAttendeesEdit(occ, $0) })
+                    #if os(macOS)
+                    HStack(spacing: 9) {
+                        Text("Attendees Can Edit the Event").accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        Toggle("Attendees Can Edit the Event", isOn: attendeesEdit).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                    }
+                    #else
+                    Toggle("Attendees Can Edit the Event", isOn: attendeesEdit)
+                    #endif
                 }
             }
         }

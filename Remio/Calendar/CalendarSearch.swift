@@ -11,6 +11,18 @@ struct CalSearchResults: View {
         let hits = searchEvents(model.cal, query: query, today: CalDay.today())
         let today = CalDay.today()
         let ahead = hits.filter { String($0.start.prefix(10)) >= today }, past = hits.filter { String($0.start.prefix(10)) < today }
+        #if os(macOS)
+        // the design's plain page (A2MacHledani): headings and hits parted by hairlines
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if hits.isEmpty { ContentUnavailableView.search(text: query) }
+                group("Upcoming", ahead)
+                group("Past", past)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 4)
+        }
+        .background(Color.adaptive(light: "#ffffff", dark: "#161618"))
+        #else
         List {
             if hits.isEmpty {
                 ContentUnavailableView.search(text: query)
@@ -19,7 +31,22 @@ struct CalSearchResults: View {
             if !past.isEmpty { Section("Past") { ForEach(past) { row($0) } } }
         }
         .listStyle(.plain)
+        #endif
     }
+
+    #if os(macOS)
+    @ViewBuilder private func group(_ title: LocalizedStringKey, _ hits: [EventHit]) -> some View {
+        if !hits.isEmpty {
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(EK.muted)
+                .padding(.top, 12).padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(hits) { h in
+                row(h).padding(.vertical, 8)
+                    .overlay(alignment: .bottom) { Rectangle().fill(EK.line).frame(height: 0.5) }
+            }
+        }
+    }
+    #endif
 
     private func row(_ h: EventHit) -> some View {
         Button { open(h) } label: {
@@ -32,9 +59,10 @@ struct CalSearchResults: View {
                         if h.recurring { Image(systemName: "repeat").accessibilityLabel(Text("Repeats")) }
                         Text(h.calendarName)
                     }
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    .font(platformMac ? .system(size: 11.5) : .footnote).foregroundStyle(.secondary).lineLimit(1)
                     if !h.location.isEmpty {
-                        Label(h.location, systemImage: "mappin.and.ellipse").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Label(h.location, systemImage: "mappin.and.ellipse")
+                            .font(platformMac ? .system(size: 11.5) : .footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)

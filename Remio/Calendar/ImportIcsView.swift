@@ -37,6 +37,44 @@ struct ImportIcsView: View {
     private var targets: [CalendarT] { model.cal.calendars.filter { model.cal.canEdit($0.id) && $0.kind == "local" } }
 
     var body: some View {
+        content
+            .onAppear {
+                if calendarId.isEmpty { calendarId = file.calendarId.flatMap { id in targets.first { $0.id == id }?.id } ?? targets.first?.id ?? "" }
+            }
+            .task(id: calendarId) { await load() }
+    }
+
+    private var importTitle: LocalizedStringKey { importCount > 0 ? "Import (\(importCount))" : "Import" }
+    private var blocked: Bool { importCount == 0 || importing || calendarId.isEmpty }
+
+    @ViewBuilder private var content: some View {
+        #if os(macOS)
+        MacSheetPage(title: Text("Import Events")) {
+            EKGroup {
+                EKValueRow(label: "File") { Text(verbatim: file.name).lineLimit(1).foregroundStyle(EK.muted) }
+                EKValueRow(label: "Into Calendar") {
+                    let target = targets.first { $0.id == calendarId }
+                    EKPopUp(value: target?.name ?? "", dot: target?.tint, label: "Into Calendar") {
+                        Picker("Into Calendar", selection: $calendarId) {
+                            ForEach(targets) { c in Text(c.name).tag(c.id) }
+                        }
+                        .pickerStyle(.inline).labelsHidden()
+                    }
+                }
+            }
+            if loading {
+                HStack { ProgressView().controlSize(.small); Text("Reading the file…").foregroundStyle(EK.muted) }
+            }
+            if let error {
+                MacFootnote(text: Text(verbatim: error), color: .red)
+            }
+            if let p = preview { macResult(p) }
+        } footer: {
+            Button("Cancel") { dismiss() }.buttonStyle(EKButtonStyle()).keyboardShortcut(.cancelAction)
+            Button(importTitle) { go() }.buttonStyle(EKButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+                .disabled(blocked)
+        }
+        #else
         NavigationStack {
             Form {
                 Section {
@@ -61,15 +99,58 @@ struct ImportIcsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(importCount > 0 ? "Import (\(importCount))" : "Import") { go() }
-                        .disabled(importCount == 0 || importing || calendarId.isEmpty)
+                    Button(importTitle) { go() }.disabled(blocked)
                 }
             }
         }
-        .onAppear {
-            if calendarId.isEmpty { calendarId = file.calendarId.flatMap { id in targets.first { $0.id == id }?.id } ?? targets.first?.id ?? "" }
+        #endif
+    }
+
+    #if os(macOS)
+    @ViewBuilder private func macResult(_ p: ImportPreview) -> some View {
+        VStack(spacing: 5) {
+            EKGroup {
+                EKRow { Text("New: \(p.counts.new) · Changed: \(p.counts.changed) · Unchanged: \(p.counts.same)").fontWeight(.semibold) }
+                ForEach(p.items.filter { $0.status != "same" }.prefix(100)) { i in EKRow { macItemRow(i) } }
+            }
+            MacFootnote(text: Text("Events with the same UID are updated. You can undo the import."))
         }
-        .task(id: calendarId) { await load() }
+        if !p.warnings.isEmpty {
+            EKGroup(heading: "Warnings (\(p.warnings.count))") {
+                ForEach(Array(p.warnings.prefix(50).enumerated()), id: \.offset) { _, w in
+                    EKRow { Text(verbatim: w.message).font(.system(size: 12)).foregroundStyle(EK.muted) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func macItemRow(_ i: ImportPreview.Item) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(i.title.isEmpty ? String(localized: "New Event") : i.title).lineLimit(2)
+            Text(when(i)).font(.system(size: 11)).foregroundStyle(EK.muted)
+        }
+        Spacer(minLength: 8)
+        // the state in words, not only in colour (D-103)
+        Text(i.status == "new" ? String(localized: "new") : String(localized: "change"))
+            .font(.system(size: 11, weight: .bold))
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(i.status == "new" ? Color(hex: "#28a046").opacity(0.18) : Color(hex: "#e68c00").opacity(0.2), in: .capsule)
+    }
+    #endif
+
+    private func itemRow(_ i: ImportPreview.Item) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(i.title.isEmpty ? String(localized: "New Event") : i.title).lineLimit(2)
+                Text(when(i)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            // the state in words, not only in colour (D-103)
+            Text(i.status == "new" ? String(localized: "new") : String(localized: "change"))
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background((i.status == "new" ? Color.green : Color.orange).opacity(0.18), in: .capsule)
+        }
     }
 
     private var importCount: Int { preview.map { $0.counts.new + $0.counts.changed } ?? 0 }
@@ -77,20 +158,7 @@ struct ImportIcsView: View {
     @ViewBuilder private func result(_ p: ImportPreview) -> some View {
         Section {
             Text("New: \(p.counts.new) · Changed: \(p.counts.changed) · Unchanged: \(p.counts.same)").font(.subheadline.weight(.semibold))
-            ForEach(p.items.filter { $0.status != "same" }.prefix(100)) { i in
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(i.title.isEmpty ? String(localized: "New Event") : i.title).lineLimit(2)
-                        Text(when(i)).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    // the state in words, not only in colour (D-103)
-                    Text(i.status == "new" ? String(localized: "new") : String(localized: "change"))
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background((i.status == "new" ? Color.green : Color.orange).opacity(0.18), in: .capsule)
-                }
-            }
+            ForEach(p.items.filter { $0.status != "same" }.prefix(100)) { i in itemRow(i) }
         } footer: {
             Text("Events with the same UID are updated. You can undo the import.")
         }

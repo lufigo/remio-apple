@@ -87,11 +87,35 @@ extension AppModel {
 
     // MARK: subscriptions and holidays
 
-    func subscribeCalendar(url: String, name: String?) async throws(APIError) -> String {
+    func subscribeCalendar(url: String, name: String?, color: String? = nil, refreshMin: Int? = nil) async throws(APIError) -> String {
         guard let api else { throw .signedOut }
         let id = try await api.subscribeCalendar(url: url, name: name)
+        // refused below the administrator's shortest interval: the calendar's settings then show what it has
+        if let refreshMin { _ = try? await api.setSubscriptionRefresh(id, minutes: refreshMin) }
         await sync()
+        if let color {
+            // set before returning: the settings window that opens next reads the colour once
+            for _ in 0..<20 where cal.calMap[id] == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            if let c = cal.calMap[id] { updateCalendar(c, name: c.name, color: color) }
+            for _ in 0..<20 where cal.calMap[id]?.color != color { try? await Task.sleep(for: .milliseconds(100)) }
+        }
         return id
+    }
+
+    /// A new calendar with its default alerts. They are on the owner's member row, which the server makes, so they are
+    /// written once a sync brings it (given up after ten minutes offline).
+    func createCalendar(name: String, color: String, alarms: CalAlarms) {
+        guard let id = createCalendar(name: name, color: color),
+              alarms.timed != CalAlarms.defaults.timed || alarms.allDay != CalAlarms.defaults.allDay else { return }
+        Task {
+            for _ in 0..<600 {
+                if let c = cal.calMap[id], c.memberId != nil {
+                    setDefaultAlarms(c, timed: alarms.timed.first, allDay: alarms.allDay.first)
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     func calendarSubscription(_ id: String) async throws(APIError) -> CalSubscription {

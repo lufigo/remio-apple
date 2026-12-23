@@ -50,6 +50,102 @@ struct FindTimeView: View {
     }
 
     var body: some View {
+        layout
+            .confirmationDialog("This is a repeating event.", isPresented: $askScope, titleVisibility: .visible) {
+                // D-103: the narrowest first
+                Button("Save for This Event Only") { use(.this) }
+                Button("Save for Future Events") { use(.following) }
+                Button("Save for All Events") { use(.all) }
+                Button("Cancel", role: .cancel) {}
+            }
+            .onAppear(perform: begin)
+            .task(id: day) { await load() }
+    }
+
+    private func apply() { if occ.recurring { askScope = true } else { use(nil) } }
+
+    private var durations: [Int] { Set([15, 30, 45, 60, 90, 120, duration]).sorted() }
+
+    private func slot(_ s: Date, _ dayName: String) -> String {
+        "\(dayName) · \(CalFormat.time(s))–\(CalFormat.time(s.addingTimeInterval(TimeInterval(duration * 60))))"
+    }
+
+    #if os(macOS)
+    // MARK: the Mac's sheet (A2MacNajitCas)
+
+    private var layout: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Find a Time").font(.system(size: 15, weight: .bold)).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Button("Cancel") { dismiss() }.buttonStyle(EKButtonStyle()).keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button("Use") { apply() }.buttonStyle(EKButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Rectangle().fill(EK.line).frame(height: 0.5)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let error { Text(error).foregroundStyle(.red) }
+                    EKGroup { dayChips }
+                    VStack(alignment: .leading, spacing: 5) {
+                        EKGroup { grid }
+                        legend
+                    }
+                    EKGroup {
+                        EKValueRow(label: "Start") { EKChip(date: $start, time: true, label: "Start") }
+                        EKValueRow(label: "Duration") {
+                            EKPopUp(value: CalFormat.duration(duration), label: "Duration") {
+                                Picker("Duration", selection: $duration) {
+                                    ForEach(durations, id: \.self) { Text(CalFormat.duration($0)).tag($0) }
+                                }
+                                .pickerStyle(.inline).labelsHidden()
+                            }
+                        }
+                        EKValueRow(label: "Working Hours Only") {
+                            Toggle("Working Hours Only", isOn: $workOnly).toggleStyle(.switch).controlSize(.mini).labelsHidden().tint(EK.accent)
+                        }
+                    }
+                    if !busy.isEmpty { macSuggestions }
+                }
+                .padding(.horizontal, 18).padding(.vertical, 12)
+            }
+        }
+        .font(.system(size: NSFont.systemFontSize))
+        .foregroundStyle(EK.ink)
+        .background(EK.ground)
+    }
+
+    private var macSuggestions: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            EKGroup(heading: "Times When Everyone Is Free") {
+                ForEach(suggestions, id: \.self) { s in
+                    Button { setStart(s) } label: {
+                        EKRow {
+                            Text(verbatim: slot(s, macDay(localDate(s))))
+                            Spacer(minLength: 8)
+                            if s == start { Image(systemName: "checkmark").foregroundStyle(EK.accent).accessibilityLabel(Text("Chosen")) }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if suggestions.isEmpty { EKRow { Text("No common free time in the next 8 days.").foregroundStyle(EK.muted) } }
+            }
+            if !unknown.isEmpty {
+                Text("Not sharing free time: \(unknown.map(\.name).formatted(.list(type: .and))). The suggestions leave them out.")
+                    .font(.system(size: 11)).foregroundStyle(EK.muted)
+            }
+        }
+    }
+
+    /// "st 23. 12."
+    private func macDay(_ d: String) -> String {
+        CalDay.date(d).formatted(.dateTime.weekday(.abbreviated).day().month(.defaultDigits))
+    }
+    #else
+    private var layout: some View {
         NavigationStack {
             List {
                 if let error { Section { Text(error).foregroundStyle(.red) } }
@@ -58,7 +154,7 @@ struct FindTimeView: View {
                 Section {
                     DatePicker("Start", selection: $start, displayedComponents: .hourAndMinute)
                     Picker("Duration", selection: $duration) {
-                        ForEach(Set([15, 30, 45, 60, 90, 120, duration]).sorted(), id: \.self) { Text(CalFormat.duration($0)).tag($0) }
+                        ForEach(durations, id: \.self) { Text(CalFormat.duration($0)).tag($0) }
                     }
                     Toggle("Working Hours Only", isOn: $workOnly)
                 }
@@ -66,7 +162,7 @@ struct FindTimeView: View {
                     ForEach(suggestions, id: \.self) { s in
                         Button { setStart(s) } label: {
                             HStack {
-                                Text(verbatim: "\(CalFormat.shortDay(localDate(s))) · \(CalFormat.time(s))–\(CalFormat.time(s.addingTimeInterval(TimeInterval(duration * 60))))")
+                                Text(verbatim: slot(s, CalFormat.shortDay(localDate(s))))
                                 Spacer()
                                 if s == start { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel(Text("Chosen")) }
                             }
@@ -88,19 +184,11 @@ struct FindTimeView: View {
             .titleMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Use") { if occ.recurring { askScope = true } else { use(nil) } } }
+                ToolbarItem(placement: .confirmationAction) { Button("Use") { apply() } }
             }
-            .confirmationDialog("This is a repeating event.", isPresented: $askScope, titleVisibility: .visible) {
-                // D-103: the narrowest first
-                Button("Save for This Event Only") { use(.this) }
-                Button("Save for Future Events") { use(.following) }
-                Button("Save for All Events") { use(.all) }
-                Button("Cancel", role: .cancel) {}
-            }
-            .onAppear(perform: begin)
-            .task(id: day) { await load() }
         }
     }
+    #endif
 
     // MARK: parts
 
@@ -112,10 +200,10 @@ struct FindTimeView: View {
                         let d = addDays(CalDay.today(), i)
                         let on = d == day
                         Button { pick(d) } label: {
-                            Text(verbatim: CalFormat.shortDay(d)).font(.subheadline.weight(on ? .semibold : .regular))
-                                .padding(.horizontal, 12).frame(minHeight: 36)
+                            chipText(d, on: on)
+                                .padding(.horizontal, 12).frame(minHeight: platformMac ? 30 : 36)
                                 .background(on ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.clear), in: .capsule)
-                                .overlay { Capsule().strokeBorder(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator)) }
+                                .overlay { Capsule().strokeBorder(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: platformMac ? 0.5 : 1) }
                                 .contentShape(.capsule)
                         }
                         .buttonStyle(.plain)
@@ -123,11 +211,45 @@ struct FindTimeView: View {
                         .id(d)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, platformMac ? 8 : 4)
+                .padding(.horizontal, platformMac ? 10 : 0)
+                #if os(macOS)
+                .tint(EK.accent)
+                #endif
             }
             .onAppear { proxy.scrollTo(day, anchor: .center) }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+    }
+
+    private func chipText(_ d: String, on: Bool) -> Text {
+        #if os(macOS)
+        Text(verbatim: macDay(d)).fontWeight(on ? .semibold : .regular)
+        #else
+        Text(verbatim: CalFormat.shortDay(d)).font(.subheadline.weight(on ? .semibold : .regular))
+        #endif
+    }
+
+    #if os(macOS)
+    private var nameFont: Font { .system(size: NSFont.systemFontSize) }
+    private var hourFont: Font { .system(size: 11) }
+    private var trackFill: AnyShapeStyle { AnyShapeStyle(EK.fill) }
+    private var busyFill: Color { EK.accent.opacity(0.55) }
+    private var chosenColor: Color { Color(hex: "#e08a00") }
+    #else
+    private var nameFont: Font { .subheadline }
+    private var hourFont: Font { .caption2 }
+    private var busyFill: Color { Color.accentColor.opacity(0.55) }
+    private var chosenColor: Color { .orange }
+    #endif
+
+    private func track(known: Bool?) -> some View {
+        let r = RoundedRectangle(cornerRadius: 6)
+        #if os(macOS)
+        return r.fill(trackFill)
+        #else
+        return r.fill(.quaternary.opacity(known == false ? 1 : 0.5))
+        #endif
     }
 
     private var grid: some View {
@@ -139,7 +261,7 @@ struct FindTimeView: View {
                 Color.clear.frame(width: 96)
                 GeometryReader { g in
                     ForEach(h0...h1, id: \.self) { h in
-                        Text(verbatim: "\(h)").font(.caption2).foregroundStyle(.secondary)
+                        Text(verbatim: "\(h)").font(hourFont).foregroundStyle(.secondary)
                             .position(x: g.size.width * Double(h - h0) / Double(max(1, h1 - h0)), y: 7)
                     }
                 }
@@ -147,17 +269,17 @@ struct FindTimeView: View {
             }
             ForEach(people) { p in
                 HStack(spacing: 0) {
-                    Text(verbatim: p.name).font(.subheadline).lineLimit(1).frame(width: 96, alignment: .leading)
+                    Text(verbatim: p.name).font(nameFont).lineLimit(1).frame(width: 96, alignment: .leading)
                     GeometryReader { g in
                         let w = g.size.width
                         let u = busy[p.id]
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(u?.known == false ? 1 : 0.5))
+                            track(known: u?.known)
                             if let u, u.known {
                                 ForEach(Array(u.busy.enumerated()), id: \.offset) { _, b in
                                     let s = max(0, isoDate(b.start).timeIntervalSince(dayStart)), e = min(span, isoDate(b.end).timeIntervalSince(dayStart))
                                     if e > s {
-                                        RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(0.55))
+                                        RoundedRectangle(cornerRadius: 4).fill(busyFill)
                                             .frame(width: w * (e - s) / span).offset(x: w * s / span)
                                     }
                                 }
@@ -166,7 +288,7 @@ struct FindTimeView: View {
                             }
                             let s = start.timeIntervalSince(dayStart), e = end.timeIntervalSince(dayStart)
                             if e > 0 && s < span {
-                                RoundedRectangle(cornerRadius: 6).strokeBorder(Color.orange, lineWidth: 2)
+                                RoundedRectangle(cornerRadius: 6).strokeBorder(chosenColor, lineWidth: 2)
                                     .frame(width: max(4, w * (min(e, span) - max(s, 0)) / span)).offset(x: w * max(s, 0) / span)
                             }
                         }
@@ -183,15 +305,35 @@ struct FindTimeView: View {
                 .accessibilityValue(accessibleBusy(p))
             }
         }
-        .padding(.vertical, 6)
+        .padding(.top, platformMac ? 8 : 6)
+        .padding(.bottom, platformMac ? 10 : 6)
+        .padding(.horizontal, platformMac ? 12 : 0)
     }
 
     private var legend: some View {
+        #if os(macOS)
+        HStack(spacing: 6) {
+            swatch(chosen: false)
+            Text("busy")
+            swatch(chosen: true).padding(.leading, 12)
+            Text("chosen time")
+        }
+        .font(.system(size: 11)).foregroundStyle(EK.muted)
+        #else
         HStack(spacing: 16) {
-            Label { Text("busy") } icon: { RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.opacity(0.55)).frame(width: 14, height: 14) }
-            Label { Text("chosen time") } icon: { RoundedRectangle(cornerRadius: 3).strokeBorder(Color.orange, lineWidth: 2).frame(width: 14, height: 14) }
+            Label { Text("busy") } icon: { swatch(chosen: false) }
+            Label { Text("chosen time") } icon: { swatch(chosen: true) }
         }
         .font(.footnote)
+        #endif
+    }
+
+    @ViewBuilder private func swatch(chosen: Bool) -> some View {
+        let r = RoundedRectangle(cornerRadius: platformMac ? (chosen ? 6 : 4) : 3)
+        Group {
+            if chosen { r.strokeBorder(chosenColor, lineWidth: 2) } else { r.fill(busyFill) }
+        }
+        .frame(width: 14, height: 14).accessibilityHidden(true)
     }
 
     private func accessibleBusy(_ p: Person) -> Text {

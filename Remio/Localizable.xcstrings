@@ -4,6 +4,68 @@
     "" : {
 
     },
+    "%@ of travel time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ na cestu"
+          }
+        }
+      }
+    },
+    "%lld changes" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld změna"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld změny"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld změn"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld změn"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A copy of this occurrence in a calendar of yours, as an event of its own." : {
       "localizations" : {
         "cs" : {
@@ -44,6 +106,26 @@
         }
       }
     },
+    "All-Day Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celodenní události"
+          }
+        }
+      }
+    },
+    "already connected" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "už připojený"
+          }
+        }
+      }
+    },
     "App Name" : {
       "localizations" : {
         "cs" : {
@@ -74,6 +156,16 @@
         }
       }
     },
+    "Approve Each Booking" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schvaluji každou rezervaci"
+          }
+        }
+      }
+    },
     "Attendees" : {
       "localizations" : {
         "cs" : {
@@ -90,6 +182,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Účastníci mohou událost upravovat"
+          }
+        }
+      }
+    },
+    "Book Ahead Up To" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervovat až"
+          }
+        }
+      }
+    },
+    "Booking Times" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdy se dá rezervovat"
           }
         }
       }
@@ -134,6 +246,46 @@
         }
       }
     },
+    "Calendars on the Server" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře na serveru"
+          }
+        }
+      }
+    },
+    "Can edit changes events. Can view sees details. Busy sees times without titles." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravuje mění události. Čte vidí podrobnosti. Obsazeno vidí jen časy bez názvů."
+          }
+        }
+      }
+    },
+    "Changes are saved right away." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změny se ukládají hned."
+          }
+        }
+      }
+    },
+    "Changes are written back to the server, including ones made offline." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změny se zapisují zpět na server, i ty udělané bez připojení."
+          }
+        }
+      }
+    },
     "Connect a CalDAV Account…" : {
       "localizations" : {
         "cs" : {
@@ -154,12 +306,92 @@
         }
       }
     },
+    "Defaults for New Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výchozí pro nové události"
+          }
+        }
+      }
+    },
+    "Delete Calendar…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smazat kalendář…"
+          }
+        }
+      }
+    },
+    "For subscribing in another app. Anyone who has it can see the calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro odběr v jiné aplikaci. Kdo ho má, kalendář vidí."
+          }
+        }
+      }
+    },
     "Get beta versions" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dostávat betaverze"
+          }
+        }
+      }
+    },
+    "Google, iCloud, Outlook and school timetables provide an .ics address. The server downloads the events and they are read-only." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresu .ics dává Google, iCloud, Outlook i školní rozvrhy. Události stahuje server a jsou jen ke čtení."
+          }
+        }
+      }
+    },
+    "https://… or webcal://…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://… nebo webcal://…"
+          }
+        }
+      }
+    },
+    "in person" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "osobně"
+          }
+        }
+      }
+    },
+    "Just for Me · New Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jen pro mě · nové události"
+          }
+        }
+      }
+    },
+    "Makes Me Busy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsazeno mě dělají"
           }
         }
       }
@@ -405,7 +637,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Podle kalendáře"
+            "value" : "Převezme se z kalendáře"
           }
         }
       }
@@ -798,6 +1030,16 @@
         }
       }
     },
+    "Notify Me About Changes from Others" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upozornit na změny od ostatních"
+          }
+        }
+      }
+    },
     "Once a day" : {
       "localizations" : {
         "cs" : {
@@ -838,6 +1080,16 @@
         }
       }
     },
+    "Own Hours" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlastní hodiny"
+          }
+        }
+      }
+    },
     "Password for “%@”" : {
       "localizations" : {
         "cs" : {
@@ -848,12 +1100,42 @@
         }
       }
     },
+    "phone" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "telefon"
+          }
+        }
+      }
+    },
     "Public holidays as a read-only calendar. Later years are added on their own." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Státní svátky jako kalendář jen ke čtení. Další roky se doplní samy."
+          }
+        }
+      }
+    },
+    "Question Options" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možnosti otázky"
+          }
+        }
+      }
+    },
+    "read-only" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jen ke čtení"
           }
         }
       }
@@ -888,6 +1170,16 @@
         }
       }
     },
+    "required" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "povinná"
+          }
+        }
+      }
+    },
     "Revoke the password for “%@”?" : {
       "localizations" : {
         "cs" : {
@@ -908,6 +1200,16 @@
         }
       }
     },
+    "Send a meeting type link and the guest picks a time when you are free." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pošli odkaz na typ schůzky, host si vybere čas, kdy máš volno."
+          }
+        }
+      }
+    },
     "Show In" : {
       "localizations" : {
         "cs" : {
@@ -918,12 +1220,32 @@
         }
       }
     },
+    "Show Past" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit proběhlé"
+          }
+        }
+      }
+    },
     "Sign In" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přihlásit"
+          }
+        }
+      }
+    },
+    "Signed In" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlášeno"
           }
         }
       }
@@ -1284,6 +1606,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uživatel"
+          }
+        }
+      }
+    },
+    "video call" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "videohovor"
+          }
+        }
+      }
+    },
+    "Waiting to Be Sent" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká na odeslání"
           }
         }
       }
@@ -5470,6 +5812,16 @@
         }
       }
     },
+    "Who Sees That I Am Busy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdo vidí, že mám obsazeno"
+          }
+        }
+      }
+    },
     "With password" : {
       "localizations" : {
         "cs" : {
@@ -6128,7 +6480,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronizovat"
+            "value" : "Synchronizovat teď"
           }
         }
       }
@@ -9148,7 +9500,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vidí jen obsazenost"
+            "value" : "Vidí jen obsazeno"
           }
         }
       }
@@ -10067,7 +10419,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rezervační stránky nabídnou jen časy, kdy máš volno, a lidé na tomto serveru s tebou najdou společný čas."
+            "value" : "Rezervační stránky nabídnou jen volné časy a lidé na serveru s tebou najdou termín."
           }
         }
       }
@@ -10557,7 +10909,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lidé na tomto serveru"
+            "value" : "Lidé na serveru"
           }
         }
       }
@@ -10617,7 +10969,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Střídání"
+            "value" : "Střídavě"
           }
         }
       }
@@ -10627,7 +10979,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "střídání"
+            "value" : "střídavě"
           }
         }
       }
@@ -10717,7 +11069,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Host vždy vyplní jméno a e-mail."
+            "value" : "Jméno a e-mail vyplní host vždy."
           }
         }
       }

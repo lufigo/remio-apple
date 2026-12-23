@@ -13,8 +13,9 @@ struct CalendarsList: View {
             ForEach(model.cal.calendars) { c in
                 HStack(spacing: platformMac ? 6 : 12) {
                     Button { model.setHidden(c, !c.hidden) } label: {
-                        Image(systemName: c.hidden ? "circle" : "checkmark.circle.fill")
-                            .font(platformMac ? .body : .title3).foregroundStyle(c.tint)
+                        // a square tick on the Mac (A2Mac*), round on touch
+                        Image(systemName: platformMac ? (c.hidden ? "square" : "checkmark.square.fill") : (c.hidden ? "circle" : "checkmark.circle.fill"))
+                            .font(platformMac ? .system(size: 15) : .title3).foregroundStyle(c.tint)
                             .frame(minWidth: touchTarget, minHeight: touchTarget)
                             .contentShape(.rect)
                     }
@@ -134,6 +135,8 @@ enum CalKind {
 /// Invitations still waiting for an answer (D-091), soonest first; one opens the event, where the answer is.
 struct InvitationsSection: View {
     @Environment(AppModel.self) private var model
+    /// The event open beside the calendar: the Mac's sidebar marks its invitation.
+    var current: String?
 
     var body: some View {
         let pending = model.cal.pendingInvites
@@ -141,15 +144,27 @@ struct InvitationsSection: View {
             Section("Invitations") {
                 ForEach(pending, id: \.invite.id) { p in
                     Button { model.eventToOpen = EventTarget(id: p.invite.eventId, rid: nil) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(p.event.title.isEmpty ? String(localized: "New Event") : p.event.title).foregroundStyle(.primary).lineLimit(1)
-                            Text(when(p.event)).font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: platformMac ? 0 : 2) {
+                            Text(p.event.title.isEmpty ? String(localized: "New Event") : p.event.title)
+                                .fontWeight(platformMac ? .medium : nil).foregroundStyle(.primary).lineLimit(1)
+                            Text(when(p.event)).font(platformMac ? .system(size: 11) : .caption).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading)
+                        #if os(macOS)
+                        .padding(.vertical, 4)
+                        .background {
+                            // reaches past the text, so that it stays in line with the calendars above
+                            if p.invite.eventId == current {
+                                RoundedRectangle(cornerRadius: 7).fill(Color(.sRGB, red: 118 / 255, green: 118 / 255, blue: 128 / 255, opacity: 0.2))
+                                    .padding(.horizontal, -8)
+                            }
+                        }
+                        #endif
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("Opens the event to answer"))
+                    .accessibilityAddTraits(platformMac && p.invite.eventId == current ? .isSelected : [])
                 }
             }
         }

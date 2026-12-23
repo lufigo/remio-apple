@@ -135,6 +135,16 @@ func safeWebURL(_ s: String?) -> URL? {
     return c.url
 }
 
+/// The name of the service a call link leads to, else "Video call".
+func conferenceName(_ u: URL) -> String {
+    let host = u.host()?.lowercased() ?? ""
+    let known: [(String, String)] = [("meet.google.com", "Google Meet"), ("zoom.us", "Zoom"), ("teams.microsoft.com", "Microsoft Teams"),
+                                     ("teams.live.com", "Microsoft Teams"), ("webex.com", "Webex"), ("facetime.apple.com", "FaceTime"),
+                                     ("meet.jit.si", "Jitsi Meet"), ("whereby.com", "Whereby")]
+    if let k = known.first(where: { host == $0.0 || host.hasSuffix("." + $0.0) }) { return k.1 }
+    return String(localized: "Video call")
+}
+
 /// The place in Apple Maps.
 func mapsURL(_ place: String) -> URL? {
     var c = URLComponents(string: "https://maps.apple.com/")

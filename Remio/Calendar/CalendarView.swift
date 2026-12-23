@@ -70,9 +70,14 @@ struct CalendarView: View {
         .onChange(of: model.calendarNotice) { _, text in
             if let text { model.calendarNotice = nil; show(text) }
         }
-        .onChange(of: day) { draft = nil }
-        .onChange(of: tab) { draft = nil }
-        .onAppear { openRequested() }
+        .onChange(of: day) { draft = nil; selectInDay() }
+        .onChange(of: tab) { old, _ in
+            draft = nil
+            if platformMac && old == .day { selection = nil }
+            selectInDay()
+        }
+        .onChange(of: model.cal.events.isEmpty) { selectInDay() }
+        .onAppear { selectInDay(); openRequested() }
         // the view chosen in the settings, here or on the web (D-089)
         .onChange(of: model.me?.prefs?.calendarView, initial: true) { _, view in
             guard let view, view != model.appliedCalendarView, let chosen = CalTab(rawValue: view) else { return }
@@ -103,7 +108,7 @@ struct CalendarView: View {
         CalHandlers(
             pick: { o in
                 // an invitation is answered in the full detail; on the iPhone there is only that
-                if compact || (!platformMac && o.invite != nil) { selection = OccRef(o) } else { popover = OccRef(o) }
+                if compact || (platformMac && shownTab == .day) || (!platformMac && o.invite != nil) { selection = OccRef(o) } else { popover = OccRef(o) }
             },
             details: { o in popover = nil; editing = nil; selection = OccRef(o) },
             edit: { o in
@@ -195,6 +200,14 @@ struct CalendarView: View {
         selection = OccRef(o)
     }
 
+    /// The Mac's day view opens with the next event of the day in the panel (A2MacDen).
+    private func selectInDay() {
+        guard platformMac, shownTab == .day else { return }
+        let all = occurrences(model.cal, days: [day])
+        let timed = all.filter { !$0.allDay }.sorted { $0.startAt < $1.startAt }
+        selection = (timed.first { $0.endAt > Date() } ?? timed.first ?? all.first).map(OccRef.init)
+    }
+
     private func open(_ url: URL) {
         guard let f = IcsFile.read(url) else { show(String(localized: "The file could not be read.")); return }
         icsFile = f
@@ -240,11 +253,18 @@ struct CalendarView: View {
                 CalPageRows(page: $page)
                 Section { MiniMonth(day: Binding(get: { day }, set: { day = $0; page = .calendar })).padding(.vertical, 4) }
                 CalendarsList(sheet: $calendarSheet)
-                InvitationsSection()
+                InvitationsSection(current: selection?.id)
                 TaskLayerSection()
             }
             .calendarSheets($calendarSheet)
             .appSwitcher(title: nil)
+            #if os(macOS)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.system(size: 11.5))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            #endif
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
             switch page {
@@ -275,6 +295,8 @@ struct CalendarView: View {
                 .navigationTitle(Text(title))
                 .toolbar { toolbar }
                 #if os(macOS)
+                // the heading is drawn by the toolbar, the month bold and the year light (A2Mac*)
+                .toolbar(removing: .title)
                 .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
                 .searchFocused($searching)
                 #endif
@@ -284,7 +306,7 @@ struct CalendarView: View {
                             if editing == s, let o = model.cal.find(id: s.id, rid: s.rid) {
                                 EventEditView(mode: .edit(o)) { editing = nil }
                             } else {
-                                EventDetailView(ref: s, onClose: { selection = nil }, onEdit: platformMac ? { editing = s } : nil)
+                                EventDetailView(ref: s, onClose: { selection = nil }, onEdit: platformMac ? { editing = s } : nil, heading: shownTab != .day)
                             }
                         }
                         .id(editing)
@@ -374,6 +396,9 @@ struct CalendarView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        #if os(macOS)
+        ToolbarItem(placement: .navigation) { macHeading }
+        #endif
         if !compact {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $tab) {
@@ -412,13 +437,41 @@ struct CalendarView: View {
                 .accessibilityLabel(Text("New Event"))
                 .disabled(model.cal.defaultCalendar == nil)
         }
+        // on the Mac the import is in the menu bar
+        #if os(iOS)
         ToolbarItem(placement: compact ? .secondaryAction : .trailingBar) {
             Menu {
                 Button("Import a .ics File…", systemImage: "square.and.arrow.down") { picking = true }
             } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel(Text("More"))
         }
+        #endif
     }
+
+    #if os(macOS)
+    private var macHeading: some View {
+        let strong: String, light: String
+        switch shownTab {
+        case .day:
+            // "Wednesday 23. December": the month in the light part
+            let d = CalDay.date(day)
+            let month = d.formatted(.dateTime.day().month(.wide)).split(separator: " ").last.map(String.init) ?? ""
+            strong = CalFormat.dayHeader(day).replacingOccurrences(of: month, with: "").trimmingCharacters(in: .whitespaces)
+            light = month
+        case .year:
+            strong = CalFormat.year(day); light = ""
+        default:
+            let first = shownTab == .week ? CalDay.week(day)[0] : day
+            strong = CalFormat.monthName(first); light = CalFormat.year(first)
+        }
+        let head = strong.prefix(1).uppercased() + strong.dropFirst()
+        return (Text(verbatim: head).fontWeight(.bold) + Text(verbatim: light.isEmpty ? "" : " " + light).foregroundStyle(.secondary))
+            .font(.system(size: 17))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+    #endif
 
     /// Back or ahead by one unit of the view: a day, a week or a month (without animation from the keyboard, D-102).
     private func step(by n: Int) {
