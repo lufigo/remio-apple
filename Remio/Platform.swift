@@ -153,3 +153,15 @@ let platformMac = true
 #else
 let platformMac = false
 #endif
+
+extension View {
+    /// A row of a list on iPhone and iPad as tall as the touch target, without most of the air iOS 26 adds above and
+    /// below (the Mac has its own, sidebarRowSize). `inset` for rows of more lines.
+    @ViewBuilder func denseRow(_ inset: CGFloat = 0) -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *) { listRowInsets(.vertical, inset).frame(minHeight: touchTarget) } else { self }
+        #else
+        self
+        #endif
+    }
+}

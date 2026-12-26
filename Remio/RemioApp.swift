@@ -101,6 +101,7 @@ struct RootView: View {
                     returnToWindow: { model.search = nil }))
                     .presentationSizing(.fitted)
             }
+            .sheet(isPresented: Bindable(model).settingsShown) { AccountView(me: model.me ?? me) }
             #endif
         }
     }

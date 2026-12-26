@@ -99,6 +99,7 @@ struct TaskLayerSection: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .denseRow()
                     .accessibilityLabel(Text("Tasks of the list \(l.name)"))
                     .accessibilityValue(Text(on ? "Shown" : "Hidden"))
                 }

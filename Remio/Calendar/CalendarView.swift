@@ -235,6 +235,7 @@ struct CalendarView: View {
                     NavigationStack {
                         List { CalendarsList(sheet: $calendarSheet); InvitationsSection(); SchedulingSection(); TaskLayerSection() }
                             .groupedList()
+                            .environment(\.defaultMinListRowHeight, touchTarget)
                             .calendarSheets($calendarSheet)
                             .navigationTitle(Text("Calendars"))
                             .titleMode(.inline)
@@ -258,6 +259,14 @@ struct CalendarView: View {
             }
             .calendarSheets($calendarSheet)
             .appSwitcher(title: nil)
+            #if os(iOS)
+            .environment(\.defaultMinListRowHeight, touchTarget)
+            .toolbar {
+                // at the trailing end, where Tasks and Notes have it
+                if #available(iOS 26, *) { ToolbarSpacer(.flexible, placement: .bottomBar) }
+                ToolbarItem(placement: .bottomBar) { SettingsButton() }
+            }
+            #endif
             #if os(macOS)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.system(size: 11.5))
@@ -338,10 +347,9 @@ struct CalendarView: View {
                     .gesture(swipe { step(by: $0) })
             case .month:
                 MonthGridView(month: day, handlers: handlers, onDay: { d in
-                    // the Mac: a click on a day offers a new event there (a change of `day` would drop the draft)
-                    if platformMac { handlers.create(.days(d, d)); return }
-                    day = d
-                    if compact { tab = .day }
+                    // a click or tap on a day offers a new event there; the Mac keeps `day` (a change would drop the draft)
+                    if !platformMac { day = d }
+                    handlers.create(.days(d, d))
                 }, compact: compact)
                 .gesture(swipe { step(by: $0) })
             case .year:
@@ -439,6 +447,7 @@ struct CalendarView: View {
         }
         #if os(iOS)
         ToolbarItem(placement: compact ? .bottom : .trailingBar) { SearchButton(place: .calendar) }
+        if compact { ToolbarItem(placement: .trailingBar) { SettingsButton() } }
         #endif
         ToolbarItem(placement: .trailingBar) {
             Button { newEvent = NewEvent(day: day, minute: nil) } label: { Image(systemName: "plus") }
@@ -447,10 +456,10 @@ struct CalendarView: View {
         }
         // on the Mac the import is in the menu bar
         #if os(iOS)
-        ToolbarItem(placement: compact ? .secondaryAction : .trailingBar) {
+        ToolbarItem(placement: .trailingBar) {
             Menu {
                 Button("Import a .ics File…", systemImage: "square.and.arrow.down") { picking = true }
-            } label: { Image(systemName: "ellipsis.circle") }
+            } label: { Image(systemName: "ellipsis") }
             .accessibilityLabel(Text("More"))
         }
         #endif

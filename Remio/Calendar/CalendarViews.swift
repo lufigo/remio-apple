@@ -720,7 +720,7 @@ struct MonthGridView: View {
     let month: String
     let handlers: CalHandlers
     var onDay: (String) -> Void
-    /// iPhone: short titles, a tap on a day opens it; iPad and Mac: titles and times, each event to pick.
+    /// iPhone: short titles, a tap on a day makes a new event there; iPad and Mac: titles and times, each event to pick.
     var compact: Bool
     /// The new event while it is being drawn over days.
     @State private var sweep: CalDraft?
