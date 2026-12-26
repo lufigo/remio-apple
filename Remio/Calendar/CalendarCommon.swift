@@ -68,6 +68,11 @@ enum CalFormat {
         return dayHeader(d)
     }
     static func time(_ t: Date) -> String { t.formatted(date: .omitted, time: .shortened) }
+    /// A full hour in the grid's narrow gutter: "10:00", but just "10 AM" on a 12-hour clock, where "10:00 AM" wraps.
+    static func gutterHour(_ t: Date, locale: Locale = .current) -> String {
+        let twelve = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") == true
+        return twelve ? t.formatted(.dateTime.hour().locale(locale)) : t.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+    }
 
     /// "Mon 21 Dec, 9:00 – 9:30", or the days of an all-day event.
     static func when(_ o: Occ) -> String {

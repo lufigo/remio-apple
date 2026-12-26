@@ -366,8 +366,9 @@ struct TimeGridView: View {
                 // hour lines and labels
                 ForEach(0..<24, id: \.self) { h in
                     HStack(alignment: .top, spacing: 6) {
-                        Text(narrow ? String(h) : CalFormat.time(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) ?? Date()))
+                        Text(narrow ? String(h) : CalFormat.gutterHour(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) ?? Date()))
                             .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .frame(width: gutter - 6, alignment: .trailing)
                             .opacity(h == 0 ? 0 : 1)
                             .offset(y: -7)
