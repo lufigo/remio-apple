@@ -71,6 +71,8 @@ final class AppModel {
     var noteToOpen: String?
     /// Search Everywhere shown as a sheet (iPad, ⌘K).
     var search: SearchRequest?
+    /// The settings sheet of iPhone and iPad, opened by the gear of any module (SettingsButton).
+    var settingsShown = false
     /// What was opened last, newest first, for Search Everywhere with no query (MacHledaniPrazdne).
     /// Tasks or notes, switched by a click on "remio" (D-065). Remembered across launches.
     var module: AppModule = .tasks {
@@ -177,6 +179,7 @@ final class AppModel {
 
     /// Signs this device out and forgets the account's local data, unsent changes too.
     func signOut() async {
+        settingsShown = false
         await api?.logout()
         await forgetAccount()
     }
@@ -743,6 +746,7 @@ final class AppModel {
         guard phase != .signedOut else { return }
         Task { await stopSync() } // unsent changes stay queued for the next sign-in to the same server
         expired = true
+        settingsShown = false
         api = nil
         phase = .signedOut
     }

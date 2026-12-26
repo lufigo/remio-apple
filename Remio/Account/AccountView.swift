@@ -1,7 +1,21 @@
 import RemioCore
 import SwiftUI
 
-/// The account sheet (artifact IphoneUcet, IpadUcet): who is signed in, where, the sync state and signing out.
+#if os(iOS)
+/// The iPad's sidebar column is compact whatever the device, so its toolbars ask for the device.
+@MainActor var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+/// The gear of iPhone and iPad, in every module: the settings and the account.
+struct SettingsButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button { model.settingsShown = true } label: { Label("Settings", systemImage: "gearshape") }
+    }
+}
+#endif
+
+/// The account and settings sheet (artifact IphoneUcet, IpadUcet): who is signed in, where, the sync state and signing out.
 struct AccountView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -60,7 +74,7 @@ struct AccountView: View {
                     }
                 }
             }
-            .navigationTitle("Account")
+            .navigationTitle("Settings")
             .refreshable { model.syncNow() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

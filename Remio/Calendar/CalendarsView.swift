@@ -40,6 +40,7 @@ struct CalendarsList: View {
                     }
                     if c.shared { Image(systemName: "person.2").foregroundStyle(.secondary).accessibilityLabel(Text("Shared")) }
                 }
+                .denseRow()
                 .contextMenu {
                     Button(c.role == .owner ? "Sharing and Settings…" : "Calendar Settings…", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sheet = .sharing(c) }
                     if c.role == .owner {
@@ -57,6 +58,7 @@ struct CalendarsList: View {
                 Label("Add Calendar", systemImage: "plus").frame(maxWidth: .infinity, minHeight: touchTarget, alignment: .leading).contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .denseRow()
         } header: {
             Text("Calendars")
         }
@@ -163,6 +165,7 @@ struct InvitationsSection: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .denseRow()
                     .accessibilityHint(Text("Opens the event to answer"))
                     .accessibilityAddTraits(platformMac && p.invite.eventId == current ? .isSelected : [])
                 }

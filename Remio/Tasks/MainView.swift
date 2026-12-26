@@ -242,7 +242,6 @@ struct SidebarView: View {
     @Binding var destination: Destination?
     @Binding var newList: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var account = false
     @State private var editing: TaskList?
     @State private var sharing: TaskList?
     #if os(macOS)
@@ -284,6 +283,7 @@ struct SidebarView: View {
                     NavigationLink(value: Destination.list(list.id)) {
                         ListRow(list: list, count: model.library.count(list: list.id), shared: model.extras.isShared(list.id))
                     }
+                    .denseRow()
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = list }
                         Button("Share", systemImage: "person.2") { sharing = list }
@@ -318,9 +318,13 @@ struct SidebarView: View {
                 NavigationLink(value: Destination.trash) {
                     Label { Text("Recently Deleted") } icon: { Image(systemName: "trash").foregroundStyle(.secondary) }
                 }
+                .denseRow()
             }
         }
         .appSwitcher()
+        #if os(iOS)
+        .environment(\.defaultMinListRowHeight, touchTarget)
+        #endif
         #if os(macOS)
         // Account lives in Settings (⌘,) on the Mac; the sidebar ends with the sync state and the avatar (MacUkoly).
         .safeAreaInset(edge: .bottom) {
@@ -338,11 +342,8 @@ struct SidebarView: View {
             if typeCompact {
                 ToolbarItem(placement: .trailingBar) { SearchButton() }
             }
-            ToolbarItem(placement: .trailingBar) {
-                Button { account = true } label: {
-                    Label("Account", systemImage: "person.crop.circle")
-                }
-            }
+            // the iPad's sidebar is too narrow for it beside the switcher, it would hide in the system's "…"
+            if !isPad { ToolbarItem(placement: .trailingBar) { SettingsButton() } }
             ToolbarItem(placement: .bottom) {
                 Button { newList = true } label: { Label("Add List", systemImage: "plus.circle.fill").labelStyle(.titleAndIcon) }
             }
@@ -352,10 +353,10 @@ struct SidebarView: View {
             } else {
                 ToolbarItem(placement: .status) { syncStatus }
             }
+            if isPad { ToolbarItem(placement: .bottom) { SettingsButton() } }
         }
         #endif
         .refreshable { model.syncNow() }
-        .sheet(isPresented: $account) { AccountView(me: me) }
         .sheet(isPresented: $newList) {
             ListEditor(list: nil) { name, color, icon in
                 if let id = model.createList(name: name, color: color, icon: icon) { destination = .list(id) }

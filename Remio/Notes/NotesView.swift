@@ -473,7 +473,14 @@ struct NotesSidebar: View {
             if compact {
                 ToolbarItem(placement: .trailingBar) { SearchButton(place: searchPlace) }
             }
-            ToolbarItem(placement: .trailingBar) { newFolderMenu }
+            // the iPad's sidebar is too narrow for these beside the switcher (they would hide in the system's "…"):
+            // the new folder and the settings at its bottom, as in Tasks
+            if isPad {
+                ToolbarItem(placement: .bottom) { newFolderMenu }
+            } else {
+                ToolbarItem(placement: .trailingBar) { newFolderMenu }
+                ToolbarItem(placement: .trailingBar) { SettingsButton() }
+            }
             if compact, let place = defaultNotePlace(store.tree) {
                 ToolbarItemGroup(placement: .bottom) {
                     Spacer()
@@ -486,6 +493,7 @@ struct NotesSidebar: View {
             } else {
                 ToolbarItem(placement: .status) { syncStatus }
             }
+            if isPad { ToolbarItem(placement: .bottom) { SettingsButton() } }
         }
         #endif
         .refreshable { await store.refresh() }

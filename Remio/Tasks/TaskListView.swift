@@ -155,6 +155,9 @@ struct TaskListView: View {
             }
         }
         .groupedList()
+        #if os(iOS)
+        .environment(\.defaultMinListRowHeight, touchTarget)
+        #endif
         .navigationTitle(title)
         .titleMode(.large)
         .tint(tint)
@@ -219,6 +222,7 @@ struct TaskListView: View {
         TaskRow(task: task, list: smart == nil ? nil : lib.list(task.listId), subtasks: lib.subtaskCount[task.id], today: lib.today,
                 tags: model.extras.tags(of: task.id, in: task.listId), attachments: model.extras.attachments[task.id]?.count ?? 0,
                 timeOnlyToday: smart == .today)
+            .denseRow(4)
             .tag(task.id)
             .swipeActions(edge: .trailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(task) }

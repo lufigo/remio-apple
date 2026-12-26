@@ -107,11 +107,12 @@ struct SchedulingSection: View {
             // and the sheet then opens only on the second tap.
             row("Bookings", "calendar.badge.clock", .home)
                 .badge(model.bookingPending)
+                .denseRow()
                 .task { await model.refreshBookingPending() }
                 .sheet(item: $open, onDismiss: { Task { await model.refreshBookingPending() } }) { s in
                     BookingsSheet(start: s)
                 }
-            row("Free Time", "clock", .freeTime)
+            row("Free Time", "clock", .freeTime).denseRow()
         }
     }
 
@@ -132,11 +133,12 @@ struct CalPageRows: View {
 
     var body: some View {
         Section {
-            row("Calendar", "calendar", .calendar)
+            row("Calendar", "calendar", .calendar).denseRow()
             row("Bookings", platformMac ? "clock" : "calendar.badge.clock", .bookings, count: model.bookingPending)
                 .badge(platformMac ? 0 : model.bookingPending) // the Mac draws its own red pill
+                .denseRow()
                 .task { await model.refreshBookingPending() }
-            row("Free Time", platformMac ? "person.2" : "clock", .freeTime)
+            row("Free Time", platformMac ? "person.2" : "clock", .freeTime).denseRow()
         }
     }
 
