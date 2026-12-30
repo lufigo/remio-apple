@@ -1,6 +1,12 @@
 import RemioCore
 import SwiftUI
 
+/// Another example of a smart line for the new task field, in the language of the app.
+func nextExample(after previous: String = "") -> String {
+    // the row of an iPhone has room for about 36 characters
+    TaskExample.next(after: previous, language: Bundle.main.preferredLocalizations.first, maxLength: platformMac ? .max : 30)
+}
+
 /// The middle column: a smart list or a list, with a line to add a task at the end (artifact IpadDnes, IphoneDnes).
 struct TaskListView: View {
     @Environment(AppModel.self) private var model
@@ -11,6 +17,7 @@ struct TaskListView: View {
     @State private var showDone = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var newTitle = ""
+    @State private var example = nextExample()
     @FocusState private var adding: Bool
     @State private var sharing: TaskList?
 
@@ -122,12 +129,13 @@ struct TaskListView: View {
                         Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(tint).accessibilityHidden(true)
                         #endif
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField(platformMac ? LocalizedStringKey("New task, try “Top up phone tomorrow at 12 every year #home”") : "New task", text: $newTitle)
+                            TextField("New task", text: $newTitle, prompt: platformMac ? Text("New task, try “\(example)”") : Text("e.g. \(example)"))
                                 .focused($adding)
                                 .submitLabel(.done)
                                 .onSubmit {
                                     model.addSmartTask(newTitle, to: target.listId, defaults: target.fields)
                                     newTitle = ""
+                                    example = nextExample(after: example)
                                     adding = true // keep typing the next one
                                 }
                             SmartPreview(line: newTitle, today: lib.today)
@@ -165,6 +173,7 @@ struct TaskListView: View {
             if groups.isEmpty && done.isEmpty && !adding && newTitle.isEmpty { emptyState }
         }
         .refreshable { model.syncNow() }
+        .onChange(of: destination) { example = nextExample(after: example) }
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .trailingBar) {

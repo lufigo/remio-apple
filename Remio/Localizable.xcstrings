@@ -556,6 +556,16 @@
         }
       }
     },
+    "e.g. %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "např. %@"
+          }
+        }
+      }
+    },
     "e.g. Calendar on my Mac" : {
       "localizations" : {
         "cs" : {
@@ -4282,22 +4292,12 @@
         }
       }
     },
-    "New task — try “Call the dentist tomorrow 9:00 !”" : {
+    "New task, try “%@”" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nový úkol – třeba „Zavolat zubaři zítra 9:00 !“"
-          }
-        }
-      }
-    },
-    "New task, try “Top up phone tomorrow at 12 every year #home”" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nový úkol, zkus „Dobít O2 zítra v 12 každý rok #live“"
+            "value" : "Nový úkol, zkus „%@“"
           }
         }
       }

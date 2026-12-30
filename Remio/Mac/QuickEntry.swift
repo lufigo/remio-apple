@@ -125,6 +125,7 @@ struct QuickEntryView: View {
     @Environment(AppModel.self) private var model
     let close: () -> Void
     @State private var line = ""
+    @State private var example = nextExample()
     @AppStorage(MacPrefs.quickEntryList) private var listId = ""
 
     private var smart: SmartLine { SmartLine(model: model) }
@@ -138,7 +139,7 @@ struct QuickEntryView: View {
                            submit: { add(andOpen: $0) }, tab: { listId = smart.nextList(after: listId) }, cancel: close)
                     .overlay(alignment: .leading) {
                         if line.isEmpty {
-                            Text("New task — try “Call the dentist tomorrow 9:00 !”")
+                            Text("New task, try “\(example)”")
                                 .font(.system(size: 21)).foregroundStyle(.tertiary).lineLimit(1)
                                 .padding(.leading, 6).allowsHitTesting(false).accessibilityHidden(true)
                         }
@@ -168,6 +169,10 @@ struct QuickEntryView: View {
         .frame(width: 680)
         .background(.regularMaterial)
         .clipShape(.rect(cornerRadius: 22))
+        // the panel is kept between uses, so the example changes when it closes
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
+            if note.object is KeyPanel { example = nextExample(after: example) }
+        }
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(EK.line, lineWidth: 0.5) }
     }
 

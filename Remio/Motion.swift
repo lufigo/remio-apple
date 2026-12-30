@@ -5,14 +5,15 @@ import SwiftUI
 // - what is done often, from the keyboard above all, does not animate beyond the icon swap;
 // - Reduce Motion turns all of it off.
 
-/// The completion circle of a task or subtask. A click draws the check mark in with a bounce and a ring that pulses
-/// out of it, and the task is completed only after that, as a completed task leaves most lists at once and the
-/// confirmation would not be seen; a change from elsewhere (keyboard, sync) is immediate and only swaps the symbol.
+/// The completion circle of a task or subtask, moving as on the web (TaskRow.svelte): a click fills the circle, the
+/// check mark pops in and a ring pulses out of it. The task is completed only after that, as a completed task leaves
+/// most lists at once and the confirmation would not be seen; a change from elsewhere (keyboard, sync) is immediate.
 struct CheckCircle: View {
     let done: Bool
     var font: Font = .title3
     let toggle: () -> Void
-    @State private var pulse = 0
+    /// Grows by one per click, animated.
+    @State private var pulse = 0.0
     /// Clicked and shown as done, completed after the pulse.
     @State private var completing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,50 +25,66 @@ struct CheckCircle: View {
             guard !completing else { return }
             if done || reduceMotion { toggle(); return }
             completing = true
-            pulse += 1
+            withAnimation(.linear(duration: CheckPulse.length)) { pulse += 1 }
             Task {
                 try? await Task.sleep(for: .milliseconds(700))
                 toggle()
+                // The change comes back through the database: until then the check stays, or it would blink off. A
+                // recurring task never gets done, it only moves on, so the wait has an end.
+                try? await Task.sleep(for: .milliseconds(400))
                 completing = false
             }
         } label: {
-            Image(systemName: shown ? "checkmark.circle.fill" : "circle")
+            Image(systemName: "circle")
                 .font(font)
-                .foregroundStyle(shown ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, options: .speed(1.4), value: pulse)
-                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: shown)
-                .background { PulseRing(trigger: pulse) }
+                .foregroundStyle(platformMac ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint.secondary))
+                .opacity(shown ? 0 : 1)
+                // always there, only hidden: a view inserted by the click would have nothing to animate from
+                .overlay { CheckPulse(target: pulse, pulse: pulse, font: font).opacity(shown ? 1 : 0).animation(nil, value: shown) }
                 // the circle is small: the whole square around it takes the click (Fitts)
                 .padding(6).contentShape(.rect).padding(-6)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(CheckButtonStyle())
         .accessibilityLabel(Text(shown ? "Mark as Not Completed" : "Mark as Completed"))
     }
 }
 
-/// A ring in the tint that grows out of its view and fades, once per change of `trigger`.
-struct PulseRing: View {
-    let trigger: Int
+/// Gives way a little under the finger. The system styles dim the label while pressed, which would wash out the pulse.
+private struct CheckButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
 
-    private struct Value { var scale = 1.0, opacity = 0.0 }
+/// The filled circle with its check mark and, during a pulse, the ring growing out of it. Everything is computed from one
+/// animated number, with the durations and curves of the web.
+private struct CheckPulse: View, Animatable {
+    static let length = 0.5
+    private static let easeOut = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.23, y: 1), endControlPoint: UnitPoint(x: 0.32, y: 1))
+    private static let overshoot = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.34, y: 1.56), endControlPoint: UnitPoint(x: 0.64, y: 1))
+
+    /// Where the animation goes; `pulse` follows from one less, so the distance left tells the time.
+    let target: Double
+    var pulse: Double
+    let font: Font
+    var animatableData: Double { get { pulse } set { pulse = newValue } }
 
     var body: some View {
-        Circle().stroke(.tint, lineWidth: 1.5)
-            .keyframeAnimator(initialValue: Value(), trigger: trigger) { ring, v in
-                ring.scaleEffect(v.scale).opacity(v.opacity)
-            } keyframes: { _ in
-                KeyframeTrack(\.scale) {
-                    LinearKeyframe(1, duration: 0)
-                    SpringKeyframe(1.9, duration: 0.5, spring: .snappy)
-                }
-                KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0.7, duration: 0)
-                    LinearKeyframe(0, duration: 0.5)
-                }
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        let time = max(0, 1 - (target - pulse)) * Self.length
+        let pop = Self.overshoot.value(at: min(1, time / 0.36))
+        let ring = Self.easeOut.value(at: time / Self.length)
+        ZStack {
+            Circle().stroke(.tint, lineWidth: 1.5).scaleEffect(1 + 0.9 * ring).opacity(0.7 * (1 - ring))
+            Image(systemName: "circle.fill").font(font).foregroundStyle(.tint).opacity(min(1, time / 0.14))
+            Image(systemName: "checkmark").font(font.weight(.heavy)).foregroundStyle(.white)
+                .scaleEffect(0.5 * (0.3 + 0.7 * pop)).opacity(min(1, pop))
+        }
+        // the click's animation moves only the number: on the values below it would add up with what they compute
+        .transaction { $0.animation = nil }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

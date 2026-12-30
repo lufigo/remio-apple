@@ -58,10 +58,17 @@ final class ReminderScheduler {
         #endif
     }
 
-    func apply(_ planned: [Reminder], now: Date = Date()) async {
+    /// One plan at a time: completing a task and reopening it re-plans twice in a row, and the older plan, without the
+    /// task, must not finish last and take away what the newer one scheduled.
+    private lazy var plans = LatestOnly<[Reminder]> { [unowned self] in await self.applyNow($0) }
+
+    func apply(_ planned: [Reminder]) async { await plans.submit(planned) }
+
+    private func applyNow(_ planned: [Reminder]) async {
         let useAlarms = await alarmsReady(asking: planned.contains(where: \.urgent))
         let canNotify = await authorized(asking: !planned.isEmpty)
-        let acknowledged = pruneAcknowledged(now)
+        let now = Date() // after the permission prompts, which can wait for long
+        let acknowledged = pruneAcknowledged(now, planned: planned)
         let kept = Reminders.fit(planned) { r in
             if r.rings && useAlarms { return 0 }
             return r.rings ? 1 + Reminders.urgentRepeats : 1
@@ -86,7 +93,7 @@ final class ReminderScheduler {
         let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(Self.prefix) }
         var current: [String: String] = [:]
         for p in pending { current[p.identifier] = p.content.userInfo["sig"] as? String ?? "" }
-        let stale = current.filter { desired[$0.key]?.sig != $0.value }.map(\.key)
+        let stale = current.keys.filter { desired[$0] == nil } // a changed one is replaced by adding it under the same id
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
         for (id, d) in desired where current[id] != d.sig {
             try? await center.add(d.request())
@@ -137,15 +144,19 @@ final class ReminderScheduler {
         center.removeDeliveredNotifications(withIdentifiers: ids + [Self.prefix + key])
     }
 
-    private func pruneAcknowledged(_ now: Date) -> [String: Int] {
+    /// An answer holds while its reminder is planned. A completed task leaves the plan, so when it is reopened its
+    /// repeats ring again.
+    private func pruneAcknowledged(_ now: Date, planned: [Reminder]) -> [String: Int] {
+        let keys = Set(planned.map(\.key))
         let limit = Int(now.timeIntervalSince1970) - 86_400
-        let a = (defaults.dictionary(forKey: Keys.acknowledged) as? [String: Int] ?? [:]).filter { $0.value > limit }
+        let a = (defaults.dictionary(forKey: Keys.acknowledged) as? [String: Int] ?? [:]).filter { $0.value > limit && keys.contains($0.key) }
         defaults.set(a, forKey: Keys.acknowledged)
         return a
     }
 
     /// Signed out on purpose: nothing of that account may ring.
     func clear() async {
+        await plans.cancel()
         let ids = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
         center.removePendingNotificationRequests(withIdentifiers: ids)
         center.removeAllDeliveredNotifications()

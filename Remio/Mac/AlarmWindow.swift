@@ -32,6 +32,7 @@ final class AlarmClock {
     /// Called after each re-plan: waits for the next urgent reminder due.
     func plan(_ planned: [Reminder], now: Date = Date()) {
         self.planned = planned
+        done.formIntersection(planned.map(Self.id)) // completed and then reopened: it may ring again
         timer?.cancel()
         guard UserDefaults.standard.object(forKey: MacPrefs.alarmWindow) as? Bool ?? true else { return }
         let next = planned
