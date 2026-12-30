@@ -69,6 +69,8 @@ final class AppModel {
     var awaitedEvent: String?
     /// A note or folder to show in the notes module (Search Everywhere); the notes screen opens it and clears this.
     var noteToOpen: String?
+    /// The trash of notes asked for in the Mac settings; the notes screen shows it and clears this.
+    var notesTrashRequested = false
     /// Search Everywhere shown as a sheet (iPad, ⌘K).
     var search: SearchRequest?
     /// The settings sheet of iPhone and iPad, opened by the gear of any module (SettingsButton).

@@ -126,6 +126,7 @@ struct NotesView: View {
         .onAppear { store.show(selectedNote, viewer: viewer); openRequested() }
         // a note or folder found by Search Everywhere (⌘K)
         .onChange(of: model.noteToOpen) { openRequested() }
+        .onChange(of: model.notesTrashRequested) { openRequested() }
         .onChange(of: store.tree == nil) { openRequested() }
         .onDisappear { store.show(nil, viewer: viewer) }
         .hidesOverlaySidebar(on: destination, columns: $columns)
@@ -180,7 +181,7 @@ struct NotesView: View {
         .sheet(item: $exported) { f in ActivityView(items: [f.url]).ignoresSafeArea() }
         // a document picker of its own: a second `fileImporter` here would lose to the one of the open note's editor
         .sheet(item: $importing) { target in
-            DocumentPicker(types: [.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) { url in
+            DocumentPicker(types: NoteTransfer.importTypes) { url in
                 importing = nil
                 if let url { Task { await importFile(url, into: target) } }
             }
@@ -196,7 +197,7 @@ struct NotesView: View {
         .onChange(of: importing?.id) {
             guard let target = importing else { return }
             importing = nil
-            if let url = MacFilePanels.open([.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) {
+            if let url = MacFilePanels.open(NoteTransfer.importTypes) {
                 Task { await importFile(url, into: target) }
             }
         }
@@ -207,19 +208,8 @@ struct NotesView: View {
         .onChange(of: prompt?.id) { promptText = prompt?.initial ?? "" }
     }
 
-    /// Reads the chosen Markdown file or ZIP and imports it into the collection or folder.
     private func importFile(_ url: URL, into target: ImportTarget) async {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size <= 64 * 1024 * 1024, let data = try? Data(contentsOf: url) else { notice = "That is too much to import at once."; return }
-        store.clearError()
-        if let r = await store.importMarkdown(into: target.collectionId, parent: target.parentId, name: url.lastPathComponent, data: data) {
-            notice = "Imported \(r.notes) notes."
-        } else if let code = store.error {
-            store.clearError()
-            notice = NoteTransfer.message(code == "network" ? .network("") : .server(status: 0, code: code))
-        }
+        notice = await NoteTransfer.importFile(store, url, into: target)
     }
 
     private var errorTitle: LocalizedStringResource { store.error == "network" ? "No connection" : "Not saved" }
@@ -297,6 +287,11 @@ struct NotesView: View {
 
     /// Shows what Search Everywhere asked for: a folder as the list, a note in its place. Waits for the tree.
     private func openRequested() {
+        if model.notesTrashRequested {
+            model.notesTrashRequested = false
+            destination = .trash
+            return
+        }
         guard let id = model.noteToOpen, let tree = store.tree else { return }
         model.noteToOpen = nil
         let place: NotesDestination

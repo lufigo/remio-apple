@@ -327,6 +327,24 @@ struct ImportTarget: Identifiable {
 }
 
 enum NoteTransfer {
+    static let importTypes: [UTType] = [.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]
+
+    /// Reads the chosen Markdown file or ZIP and imports it into the collection or folder; returns what to tell the user.
+    @MainActor
+    static func importFile(_ store: NotesStore, _ url: URL, into target: ImportTarget) async -> LocalizedStringResource? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= 64 * 1024 * 1024, let data = try? Data(contentsOf: url) else { return "That is too much to import at once." }
+        store.clearError()
+        if let r = await store.importMarkdown(into: target.collectionId, parent: target.parentId, name: url.lastPathComponent, data: data) {
+            return "Imported \(r.notes) notes."
+        }
+        guard let code = store.error else { return nil }
+        store.clearError()
+        return message(code == "network" ? .network("") : .server(status: 0, code: code))
+    }
+
     /// Fetches the Markdown of a note or a collection and writes it to a temporary file named after its title.
     static func export(_ store: NotesStore, collection: Bool, id: String, title: String) async throws(APIError) -> URL {
         let data = try await store.service.exportMarkdown(collection: collection, id)

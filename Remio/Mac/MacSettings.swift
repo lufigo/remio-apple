@@ -3,7 +3,7 @@ import RemioCore
 import SwiftUI
 import UserNotifications
 
-/// Settings (⌘,) with the tabs of the artifact: General, Account, Reminders, Sync (MacNastaveni*).
+/// Settings (⌘,) with the panes of the artifact (NastMac*): General, Account, Reminders, Notes, Calendar, Synchronization.
 struct MacSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -13,9 +13,9 @@ struct MacSettingsView: View {
             if let me = model.me {
                 Tab("Account", systemImage: "person.crop.circle") { AccountSettings(me: me) }
                 Tab("Reminders", systemImage: "bell") { ReminderSettings(me: me) }
+                Tab("Notes", systemImage: "doc.text") { NotesSettings() }
                 Tab("Calendar", systemImage: "calendar") { CalendarSettings(me: me) }
-                Tab("Sync", systemImage: "arrow.triangle.2.circlepath") { SyncSettings() }
-                Tab("Calendar Apps", systemImage: "calendar.badge.checkmark") { AppPasswordsView().frame(height: 620) }
+                Tab("Synchronization", systemImage: "arrow.triangle.2.circlepath") { SyncSettings() }
             }
         }
         .frame(width: 640)
@@ -56,17 +56,13 @@ private struct GeneralSettings: View {
                     .font(.callout)
                 }
             }
-            Section("Menu bar") {
+            Section {
                 Toggle("Show icon in the menu bar", isOn: $menuBarIcon).disabled(close == .menuBar)
                 Toggle("Show the number of tasks for today", isOn: $menuBarCount).disabled(!menuBarIcon)
-            }
-            Section {
-                LabeledContent("Shortcut from any app") { HotKeyRecorder() }
-            } header: { Text("Quick entry") } footer: {
-                Text("No shortcut by default. Click the field and press a key combination with ⌘, ⌥ or ⌃.")
-            }
-            Section("Startup") {
                 Toggle("Open remio when you log in", isOn: Binding { login } set: { LaunchAtLogin.set($0); login = LaunchAtLogin.isOn })
+                LabeledContent("Quick entry shortcut") { HotKeyRecorder() }
+            } header: { Text("Menu Bar and Startup") } footer: {
+                Text("No shortcut by default. Click the field and press a key combination with ⌘, ⌥ or ⌃.")
             }
             if updater.isAvailable {
                 Section {
@@ -85,7 +81,7 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: updater.isAvailable ? 700 : 560)
+        .frame(height: updater.isAvailable ? 690 : 470)
         .onAppear { login = LaunchAtLogin.isOn }
     }
 
@@ -131,8 +127,13 @@ private struct AccountSettings: View {
                     }
                 }
             }
-            Section("Account") {
-                LabeledContent("Sign-in", value: providerOwnsName ? String(localized: "Sign-in provider") : String(localized: "Email and password"))
+            Section {
+                LabeledContent("Sign-in") {
+                    Text(providerOwnsName ? "Sign-in provider" : "Email and password")
+                    if me.hasPassword || me.email != nil {
+                        Button(me.hasPassword ? "Change Password…" : "Set a Password…") { password = true }
+                    }
+                }
                 if let url = model.serverURL {
                     LabeledContent("Server") {
                         if let serverVersion { Text("\(ServerAddress.display(url)) · version \(serverVersion)") }
@@ -140,40 +141,37 @@ private struct AccountSettings: View {
                     }
                 }
                 if me.role == "admin" { LabeledContent("Role", value: String(localized: "Administrator")) }
-                if me.hasPassword || me.email != nil {
-                    LabeledContent("Password") {
-                        Button(me.hasPassword ? "Change Password…" : "Set a Password…") { password = true }
-                    }
-                }
-            }
-            Section("Data") {
-                LabeledContent("Export my data") {
-                    if exporting { ProgressView().controlSize(.small) }
-                    Button("Export…", action: export).disabled(exporting)
-                }
                 LabeledContent("Signed-in devices") {
                     if let devices { Text(devices.count, format: .number) }
                     Button("Manage…") { managing = true }
                 }
-            }
-            Section {
-                LabeledContent("Sign out of this Mac") { Button("Sign Out…") { signOut = true } }
-            } header: { Text("Sign out") } footer: {
-                Text("Signing out removes your data from this Mac, including changes not sent yet. remio first shows how many are waiting.")
-            }
-            Section {
-                HStack(alignment: .top) {
-                    Text("Deletes the account and your data on the server for good. Shared lists and collections pass to another member.")
-                        .font(.callout)
-                    Spacer()
-                    Button("Delete Account…", role: .destructive) { deleting = true }
+                LabeledContent {
+                    if exporting { ProgressView().controlSize(.small) }
+                    Button("Export…", action: export).disabled(exporting)
+                } label: {
+                    Text("My data")
+                    Text("Lists, tasks, notes and attachments as a ZIP")
                 }
-            } header: { Text("Delete account") } footer: {
-                if let url = model.serverURL { Link("Privacy Policy", destination: url.appending(path: "privacy")) }
+            }
+            Section {
+                LabeledContent {
+                    Button("Sign Out…") { signOut = true }
+                } label: {
+                    Text("Sign out of this Mac")
+                    Text("Your data leaves this Mac. remio first shows the changes not sent yet.")
+                }
+                LabeledContent {
+                    Button("Delete Account…", role: .destructive) { deleting = true }.foregroundStyle(.red)
+                } label: {
+                    Text("Delete account")
+                    Text("Deletes the account and your data on the server for good. Shared lists and collections pass to another member.")
+                }
+            } footer: {
+                if let url = model.serverURL { Link("Privacy Policy", destination: url.appending(path: "privacy")).font(.callout) }
             }
         }
         .formStyle(.grouped)
-        .frame(height: 640)
+        .frame(height: 500)
         .task {
             serverVersion = try? await model.api?.health().version
             devices = try? await model.devices()
@@ -457,6 +455,61 @@ private struct ReminderSettings: View {
     }
 }
 
+private struct NotesSettings: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @State private var busy = false
+    @State private var notice: LocalizedStringResource?
+
+    var body: some View {
+        Form {
+            if let store = model.notes {
+                let targets = (store.tree?.collections ?? []).filter(\.canEdit)
+                Section {
+                    LabeledContent {
+                        if busy { ProgressView().controlSize(.small) }
+                        Menu("Import…") {
+                            Section("Import into") {
+                                ForEach(targets) { c in Button { pick(store, c.id) } label: { Text(verbatim: c.name) } }
+                            }
+                        }
+                        .fixedSize().disabled(busy || targets.isEmpty)
+                    } label: {
+                        Text("Import Markdown")
+                        Text("An .md file or a ZIP, you choose the collection")
+                    }
+                    LabeledContent {
+                        Text(store.trash.collections.count + store.trash.nodes.count, format: .number)
+                        Button("Open Trash") {
+                            model.module = .notes
+                            model.notesTrashRequested = true
+                            showMainWindow(openWindow)
+                        }
+                    } label: {
+                        Text("Notes Trash")
+                        Text("Removed for good after 30 days")
+                    }
+                } footer: {
+                    Text("Notes opened on this Mac can be read and edited without a connection.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 190)
+        .task { await model.notes?.refresh() }
+        .alert(Text(notice ?? ""), isPresented: Binding { notice != nil } set: { if !$0 { notice = nil } }) { Button("OK", role: .cancel) {} }
+    }
+
+    private func pick(_ store: NotesStore, _ collection: String) {
+        guard let url = MacFilePanels.open(NoteTransfer.importTypes) else { return }
+        busy = true
+        Task {
+            notice = await NoteTransfer.importFile(store, url, into: ImportTarget(collectionId: collection, parentId: nil))
+            busy = false
+        }
+    }
+}
+
 private struct CalendarSettings: View {
     let me: Me
     @State private var failed = false
@@ -465,12 +518,12 @@ private struct CalendarSettings: View {
         Form {
             Section {
                 CalendarSettingsRows(me: me) { failed = true }
-            } header: { Text("Calendar") } footer: {
-                Text("You can still change the calendar when creating an event.")
+            } footer: {
+                Text("You can still change the calendar when creating an event. Connect Apple Calendar in Synchronization.")
             }
         }
         .formStyle(.grouped)
-        .frame(height: 200)
+        .frame(height: 160)
         .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
     }
 }
@@ -480,6 +533,12 @@ private struct SyncSettings: View {
     @State private var live = false
     @State private var serverVersion: String?
     @State private var copied = false
+    @State private var apps = CalendarApps()
+    @State private var sheet: ConnectSheet?
+    @State private var revoking: AppPassword?
+    @Environment(\.controlActiveState) private var activeState
+
+    private enum ConnectSheet: String, Identifiable { case profile, caldav; var id: String { rawValue } }
 
     private var offline: Bool {
         switch model.syncState {
@@ -507,36 +566,78 @@ private struct SyncSettings: View {
                 .listRowBackground(Color.orange.opacity(0.12))
             }
             Section {
-                LabeledContent("Status") { SyncStatusLabel(state: model.syncState, pending: model.summary.pending) }
-                LabeledContent("Waiting to be sent") {
-                    if model.summary.pending == 0 { Text("Nothing") } else { Text("\(model.summary.pending) changes") }
+                LabeledContent {
+                    SyncStatusLabel(state: model.syncState, pending: model.summary.pending)
+                    Button("Synchronize") { model.syncNow() }.disabled(model.syncState == .syncing)
+                } label: {
+                    Text("Status")
+                    if let at = model.lastSync { Text("Last sync: \(at.formatted(.relative(presentation: .named)))") }
                 }
                 let titles = model.summary.pending > 0 ? model.pendingTitles() : []
                 if !titles.isEmpty {
-                    Text(verbatim: titles.joined(separator: ", ")).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                }
-                LabeledContent("Last successful sync") {
-                    if let at = model.lastSync { Text(at, format: .dateTime.day().month().hour().minute()) } else { Text("never") }
+                    LabeledContent("Waiting to be sent") { Text(verbatim: titles.joined(separator: ", ")).lineLimit(2) }
                 }
                 LabeledContent("Live changes from other devices") { Text(live && !offline ? "Connected" : "Disconnected") }
-            } header: { Text("Status") } footer: {
-                Text("remio works offline. Reminders still ring, and changes are sent once the connection is back. The dot: green synced, blue syncing, orange waiting, red error.")
             }
-            Section("Synchronization") {
-                LabeledContent("Sync now") {
-                    Text(verbatim: "⌘R").foregroundStyle(.secondary)
-                    Button("Synchronize") { model.syncNow() }.disabled(model.syncState == .syncing)
+            if let error = apps.error { Section { Text(error).foregroundStyle(.red) } }
+            Section("Calendars and Tasks in Other Apps") {
+                if apps.enabled {
+                    LabeledContent {
+                        Button("Install Profile…") { sheet = .profile }
+                    } label: {
+                        Text("Apple Calendar and Reminders")
+                        Text("Set up by a profile, password included")
+                    }
+                    LabeledContent {
+                        Button("Connect…") { sheet = .caldav }.disabled(apps.state == nil)
+                    } label: {
+                        Text("Another app over CalDAV")
+                        Text("Thunderbird and others, by hand with a password")
+                    }
+                } else {
+                    Text("The CalDAV server is turned off on this server.").foregroundStyle(.secondary)
                 }
-                LabeledContent("Notes offline") { Text("Opened notes stay on the Mac") }
             }
-            Section("Diagnostics") {
-                LabeledContent("Information for support (without the content of tasks and notes)") {
+            if let items = apps.state?.items, apps.enabled, !items.isEmpty {
+                Section("Connected Apps") {
+                    ForEach(items) { item in
+                        LabeledContent {
+                            Button("Revoke…") { revoking = item }
+                                .accessibilityLabel(Text("Revoke the password for “\(item.name)”"))
+                        } label: {
+                            Text(verbatim: item.name)
+                            Text("Last used: \(CalendarApps.used(item.lastUsedAt))")
+                        }
+                    }
+                }
+            }
+            Section {
+                LabeledContent {
                     Button(copied ? "Copied" : "Copy", action: copyInfo)
+                } label: {
+                    Text("Information for support")
+                    Text("Without the content of tasks and notes")
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(height: 560)
+        .frame(height: 580)
+        .task { await apps.load(model) }
+        // back from System Settings: the profile made a new password
+        .onChange(of: activeState) { _, s in if s == .key { Task { await apps.load(model) } } }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .profile: MacProfileSheet(apps: apps)
+            case .caldav: MacCaldavSheet(apps: apps)
+            }
+        }
+        .confirmationDialog(Text("Revoke the password for “\(revoking?.name ?? "")”?"),
+                            isPresented: Binding { revoking != nil } set: { if !$0 { revoking = nil } }, presenting: revoking) { item in
+            Button("Revoke Password", role: .destructive) { Task { await apps.revoke(model, item) } }
+            Button("Keep", role: .cancel) {}
+        } message: { _ in
+            Text("The app stops syncing right away. To connect it again, create a new password.")
+        }
         .task {
             serverVersion = try? await model.api?.health().version
             while !Task.isCancelled {
@@ -560,6 +661,72 @@ private struct SyncSettings: View {
         NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
         copied = true
     }
+}
+
+/// Names the connection and hands the profile to System Settings (D-106, artifact NastMacProfil).
+private struct MacProfileSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    let apps: CalendarApps
+    @State private var name = String(localized: "Calendar on Mac")
+
+    var body: some View {
+        MacSheetFrame(title: "Install Profile", width: 440) {
+            Text("Sets up Calendar and Reminders on this Mac, password included.").foregroundStyle(.secondary)
+            EKGroup(heading: nil) {
+                EKFieldRow(label: "Connection Name", text: $name, prompt: "Connection Name").onSubmit(install)
+            }
+            Text("Then confirm the profile in System Settings › General › Device Management.").font(.caption).foregroundStyle(.secondary)
+            if let error = apps.error { Text(error).font(.callout).foregroundStyle(.red) }
+        } actions: {
+            if apps.busy { ProgressView().controlSize(.small) }
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Install", action: install).keyboardShortcut(.defaultAction)
+                .disabled(apps.busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func install() { Task { if await apps.installProfile(model, name: name, openURL: openURL) { dismiss() } } }
+}
+
+/// The address and user name to copy and a new password for one app (artifact NastMacCaldav).
+private struct MacCaldavSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var apps: CalendarApps
+    @State private var name = ""
+
+    var body: some View {
+        MacSheetFrame(title: "Connect an App over CalDAV", width: 440) {
+            Text("The app gets its own password and sees your calendars and tasks.").foregroundStyle(.secondary)
+            if let s = apps.state {
+                EKGroup(heading: nil) {
+                    copyRow("Server", s.serverURL)
+                    copyRow("User Name", s.username)
+                    EKFieldRow(label: "App", text: $name, prompt: "e.g. Thunderbird").onSubmit(create)
+                }
+            }
+            Text("You see the password only once, right after it is created.").font(.caption).foregroundStyle(.secondary)
+            if let error = apps.error { Text(error).font(.callout).foregroundStyle(.red) }
+        } actions: {
+            if apps.busy { ProgressView().controlSize(.small) }
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Create Password", action: create).keyboardShortcut(.defaultAction)
+                .disabled(apps.busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .sheet(item: $apps.fresh, onDismiss: { dismiss() }) { p in FreshPasswordSheet(password: p) }
+    }
+
+    private func copyRow(_ label: LocalizedStringKey, _ value: String) -> some View {
+        EKValueRow(label: label) {
+            Text(verbatim: value).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+            Button { copyText(value, secret: false) } label: { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless).accessibilityLabel(Text("Copy")).help(Text("Copy"))
+        }
+    }
+
+    private func create() { Task { await apps.create(model, name: name) } }
 }
 
 #endif

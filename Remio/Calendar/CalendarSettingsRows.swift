@@ -17,7 +17,7 @@ struct CalendarSettingsRows: View {
         }) {
             ForEach(CalTab.allCases) { Text($0.title).tag($0.rawValue) }
         }
-        Picker("Default calendar for new events", selection: Binding {
+        Picker("Add New Events To", selection: Binding {
             writable.first { $0.id == prefs?.defaultCalendarId }?.id ?? ""
         } set: { id in
             save { try await model.updateMe(defaultCalendarId: .some(id.isEmpty ? nil : id)) }

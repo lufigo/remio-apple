@@ -1449,6 +1449,16 @@
         }
       }
     },
+    "About" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O aplikaci"
+          }
+        }
+      }
+    },
     "Accept" : {
       "localizations" : {
         "cs" : {
@@ -1625,6 +1635,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přidat místo nebo videohovor"
+          }
+        }
+      }
+    },
+    "Add New Events To" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové události"
           }
         }
       }
@@ -1859,6 +1879,43 @@
         }
       }
     },
+    "Allow the download of the profile in Safari." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V Safari povol stažení profilu."
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povolena"
+          }
+        }
+      }
+    },
+    "Allowed (urgent)" : {
+      "comment" : "State of the permission for urgent reminders; shown as plain “Allowed”.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povoleny"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed"
+          }
+        }
+      }
+    },
     "Allowed, time sensitive on" : {
       "localizations" : {
         "cs" : {
@@ -1895,6 +1952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upravují také: %@"
+          }
+        }
+      }
+    },
+    "An .md file or a ZIP, you choose the collection" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor .md nebo ZIP, vybereš kolekci"
           }
         }
       }
@@ -1940,6 +2007,16 @@
         }
       }
     },
+    "Another app over CalDAV" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jiná aplikace přes CalDAV"
+          }
+        }
+      }
+    },
     "Answers" : {
       "localizations" : {
         "cs" : {
@@ -1980,6 +2057,16 @@
         }
       }
     },
+    "App" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace"
+          }
+        }
+      }
+    },
     "App Name" : {
       "localizations" : {
         "cs" : {
@@ -1990,22 +2077,22 @@
         }
       }
     },
-    "App passwords for Apple Calendar, Reminders and other CalDAV apps." : {
+    "Apple Calendar" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hesla pro aplikace pro Apple Kalendář, Připomínky a další aplikace CalDAV."
+            "value" : "Apple Kalendář"
           }
         }
       }
     },
-    "Apple Calendar, Reminders, Thunderbird and other apps connect over CalDAV. Each gets its own app password, which you can revoke at any time. They see your calendars and task lists." : {
+    "Apple Calendar and Reminders" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Kalendář, Připomínky, Thunderbird a další aplikace se připojí přes CalDAV. Každá dostane vlastní heslo pro aplikace, které jde kdykoli zrušit. Uvidí tvé kalendáře i seznamy úkolů."
+            "value" : "Apple Kalendář a Připomínky"
           }
         }
       }
@@ -2026,6 +2113,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schvaluji každou rezervaci"
+          }
+        }
+      }
+    },
+    "Apps over CalDAV" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace přes CalDAV"
           }
         }
       }
@@ -2420,16 +2517,6 @@
         }
       }
     },
-    "Calendar Apps" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aplikace kalendáře"
-          }
-        }
-      }
-    },
     "Calendar deleted" : {
       "localizations" : {
         "cs" : {
@@ -2446,6 +2533,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalendář nenalezen"
+          }
+        }
+      }
+    },
+    "Calendar on iPad" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář na iPadu"
+          }
+        }
+      }
+    },
+    "Calendar on iPhone" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář na iPhonu"
+          }
+        }
+      }
+    },
+    "Calendar on Mac" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář na Macu"
           }
         }
       }
@@ -2476,6 +2593,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalendáře"
+          }
+        }
+      }
+    },
+    "Calendars and lists from remio appear by themselves." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře a seznamy z remia se objeví samy."
+          }
+        }
+      }
+    },
+    "Calendars and lists from remio show up in Apple's apps. Changes there come back." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře a seznamy z remia uvidíš v aplikacích od Applu. Změny se vrátí zpátky."
+          }
+        }
+      }
+    },
+    "Calendars and Tasks in Other Apps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře a úkoly v jiných aplikacích"
           }
         }
       }
@@ -2686,6 +2833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Změnit"
+          }
+        }
+      }
+    },
+    "Change in Settings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změnit v Nastavení"
           }
         }
       }
@@ -3111,6 +3268,16 @@
         }
       }
     },
+    "Connect an App over CalDAV" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit aplikaci přes CalDAV"
+          }
+        }
+      }
+    },
     "Connect to your server" : {
       "localizations" : {
         "cs" : {
@@ -3177,6 +3344,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Údaje pro připojení"
+          }
+        }
+      }
+    },
+    "Connection Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název"
+          }
+        }
+      }
+    },
+    "Connect…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit…"
+          }
+        }
+      }
+    },
+    "Content" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsah"
           }
         }
       }
@@ -3432,16 +3629,6 @@
         }
       }
     },
-    "Data" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data"
-          }
-        }
-      }
-    },
     "Date" : {
       "localizations" : {
         "cs" : {
@@ -3538,16 +3725,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Výchozí kalendář"
-          }
-        }
-      }
-    },
-    "Default calendar for new events" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Výchozí kalendář pro novou událost"
           }
         }
       }
@@ -3896,16 +4073,6 @@
         }
       }
     },
-    "Diagnostics" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diagnostika"
-          }
-        }
-      }
-    },
     "Directions in Maps" : {
       "localizations" : {
         "cs" : {
@@ -4066,16 +4233,6 @@
         }
       }
     },
-    "e.g. Calendar on my Mac" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "např. Kalendář na Macu"
-          }
-        }
-      }
-    },
     "e.g. Consultation" : {
       "localizations" : {
         "cs" : {
@@ -4092,6 +4249,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Např. Sport"
+          }
+        }
+      }
+    },
+    "e.g. Thunderbird" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "např. Thunderbird"
           }
         }
       }
@@ -4812,16 +4979,6 @@
         }
       }
     },
-    "Export my data" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportovat moje data"
-          }
-        }
-      }
-    },
     "Export…" : {
       "localizations" : {
         "cs" : {
@@ -5504,6 +5661,26 @@
         }
       }
     },
+    "Import into" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat do kolekce"
+          }
+        }
+      }
+    },
+    "Import Markdown" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat Markdown"
+          }
+        }
+      }
+    },
     "Import Markdown…" : {
       "localizations" : {
         "cs" : {
@@ -5576,6 +5753,16 @@
         }
       }
     },
+    "Import…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat…"
+          }
+        }
+      }
+    },
     "In 5 Minutes" : {
       "localizations" : {
         "cs" : {
@@ -5642,6 +5829,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Za hodinu"
+          }
+        }
+      }
+    },
+    "In Apple's Apps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V aplikacích od Applu"
           }
         }
       }
@@ -5746,12 +5943,12 @@
         }
       }
     },
-    "Information for support (without the content of tasks and notes)" : {
+    "Information for support" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Informace pro podporu (bez obsahu úkolů a poznámek)"
+            "value" : "Informace pro podporu"
           }
         }
       }
@@ -5766,12 +5963,32 @@
         }
       }
     },
+    "Install" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nainstalovat"
+          }
+        }
+      }
+    },
     "Install Profile" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nainstalovat profil"
+          }
+        }
+      }
+    },
+    "Install Profile…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nainstalovat profil…"
           }
         }
       }
@@ -6010,6 +6227,16 @@
         }
       }
     },
+    "Language" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jazyk"
+          }
+        }
+      }
+    },
     "Last Fetched" : {
       "localizations" : {
         "cs" : {
@@ -6020,12 +6247,12 @@
         }
       }
     },
-    "Last successful sync" : {
+    "Last sync: %@" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poslední úspěšná synchronizace"
+            "value" : "Naposledy %@"
           }
         }
       }
@@ -6120,6 +6347,16 @@
         }
       }
     },
+    "Light and dark appearance follow the device." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Světlý a tmavý režim se řídí zařízením."
+          }
+        }
+      }
+    },
     "Light Blue" : {
       "localizations" : {
         "cs" : {
@@ -6210,22 +6447,22 @@
         }
       }
     },
-    "Lists" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seznamy"
-          }
-        }
-      }
-    },
     "Lists and collections you share pass to another member. Tasks you created in other people's lists stay there without your name." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sdílené seznamy a kolekce převezme jiný člen. Úkoly, které jsi založil v cizích seznamech, tam zůstanou bez tvého jména."
+          }
+        }
+      }
+    },
+    "Lists, tasks, notes and attachments as a ZIP" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznamy, úkoly, poznámky a přílohy jako ZIP"
           }
         }
       }
@@ -6500,12 +6737,12 @@
         }
       }
     },
-    "Menu bar" : {
+    "Menu Bar and Startup" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lišta nahoře"
+            "value" : "Lišta a spuštění"
           }
         }
       }
@@ -6637,6 +6874,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Více možností"
+          }
+        }
+      }
+    },
+    "My data" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moje data"
           }
         }
       }
@@ -7399,12 +7646,12 @@
         }
       }
     },
-    "None yet." : {
+    "Not asked yet" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zatím žádné."
+            "value" : "Zatím bez dotazu"
           }
         }
       }
@@ -7550,12 +7797,22 @@
         }
       }
     },
-    "Notes offline" : {
+    "Notes opened on this Mac can be read and edited without a connection." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poznámky offline"
+            "value" : "Poznámky otevřené na tomhle Macu jdou číst i upravovat bez připojení."
+          }
+        }
+      }
+    },
+    "Notes Trash" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koš poznámek"
           }
         }
       }
@@ -7566,16 +7823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tady se ukážou poznámky, ve kterých tě někdo zmíní přes @."
-          }
-        }
-      }
-    },
-    "Nothing" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nic"
           }
         }
       }
@@ -7882,6 +8129,36 @@
         }
       }
     },
+    "On this device: lists %lld, tasks %lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V zařízení: seznamy %1$lld, úkoly %2$lld"
+          }
+        }
+      }
+    },
+    "On This iPad" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V tomto iPadu"
+          }
+        }
+      }
+    },
+    "On This iPhone" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V tomto iPhonu"
+          }
+        }
+      }
+    },
     "Once a day" : {
       "localizations" : {
         "cs" : {
@@ -8032,6 +8309,16 @@
         }
       }
     },
+    "Open Settings › Profile Downloaded and install it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevři Nastavení › Stažený profil a nainstaluj ho."
+          }
+        }
+      }
+    },
     "Open System Settings…" : {
       "localizations" : {
         "cs" : {
@@ -8052,12 +8339,12 @@
         }
       }
     },
-    "Opened notes stay on the Mac" : {
+    "Open Trash" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otevřené poznámky zůstávají v Macu"
+            "value" : "Otevřít koš"
           }
         }
       }
@@ -8158,6 +8445,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Organizátor"
+          }
+        }
+      }
+    },
+    "Other Apps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jiné aplikace"
           }
         }
       }
@@ -8473,6 +8770,16 @@
         }
       }
     },
+    "Profile for Apple" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil pro Apple"
+          }
+        }
+      }
+    },
     "Properties" : {
       "localizations" : {
         "cs" : {
@@ -8573,22 +8880,22 @@
         }
       }
     },
-    "Quick entry" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rychlé zadání"
-          }
-        }
-      }
-    },
     "Quick Entry from Anywhere" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rychlé zadání odkudkoli"
+          }
+        }
+      }
+    },
+    "Quick entry shortcut" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkratka pro rychlé zadání"
           }
         }
       }
@@ -8723,6 +9030,16 @@
         }
       }
     },
+    "Related" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Souvisí"
+          }
+        }
+      }
+    },
     "Reminder" : {
       "localizations" : {
         "cs" : {
@@ -8793,12 +9110,12 @@
         }
       }
     },
-    "remio works offline. Reminders still ring, and changes are sent once the connection is back. The dot: green synced, blue syncing, orange waiting, red error." : {
+    "remio reminds you of all-day tasks at this time." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac funguje offline. Připomínky zazní dál a změny se odešlou, jakmile se spojení obnoví. Tečka u stavu: zelená synchronizováno, modrá probíhá, oranžová čeká, červená chyba."
+            "value" : "Celodenní úkoly připomene remio v tenhle čas."
           }
         }
       }
@@ -8913,6 +9230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odebrat značku"
+          }
+        }
+      }
+    },
+    "Removed for good after 30 days" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mažou se po 30 dnech"
           }
         }
       }
@@ -9164,6 +9491,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zrušit heslo"
+          }
+        }
+      }
+    },
+    "Revoke the password for “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit heslo „%@“"
           }
         }
       }
@@ -9594,6 +9931,36 @@
         }
       }
     },
+    "Set it up in Synchronization" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavíš v Synchronizaci"
+          }
+        }
+      }
+    },
+    "Set up by a profile, password included" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastaví je profil, heslo je v něm"
+          }
+        }
+      }
+    },
+    "Sets up Calendar and Reminders on this Mac, password included." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastaví Kalendář a Připomínky na tomto Macu i s heslem."
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "cs" : {
@@ -9770,16 +10137,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sdílení a nastavení…"
-          }
-        }
-      }
-    },
-    "Shortcut from any app" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zkratka odkudkoli"
           }
         }
       }
@@ -10035,6 +10392,16 @@
         }
       }
     },
+    "Sign out?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odhlásit se?"
+          }
+        }
+      }
+    },
     "Sign Out…" : {
       "localizations" : {
         "cs" : {
@@ -10101,16 +10468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přihlášení e-mailem a heslem je na tomto serveru vypnuté."
-          }
-        }
-      }
-    },
-    "Signing out removes your data from this Mac, including changes not sent yet. remio first shows how many are waiting." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odhlášení smaže z Macu i neodeslané změny poznámek; remio před tím ukáže, kolik jich čeká."
           }
         }
       }
@@ -10211,16 +10568,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Začátek"
-          }
-        }
-      }
-    },
-    "Startup" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spuštění"
           }
         }
       }
@@ -10341,16 +10688,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přepnout aplikaci"
-          }
-        }
-      }
-    },
-    "Sync" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronizace"
           }
         }
       }
@@ -10767,6 +11104,16 @@
         }
       }
     },
+    "The app gets its own password and sees your calendars and tasks." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace dostane vlastní heslo a uvidí tvoje kalendáře i úkoly."
+          }
+        }
+      }
+    },
     "The app stops syncing right away. To connect it again, create a new password." : {
       "localizations" : {
         "cs" : {
@@ -11048,6 +11395,16 @@
         }
       }
     },
+    "The name tells you which connection it is when you want to revoke it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podle názvu připojení poznáš, až ho budeš chtít zrušit."
+          }
+        }
+      }
+    },
     "The note will read as it did then, for everyone. Its current text is kept in the history." : {
       "localizations" : {
         "cs" : {
@@ -11125,26 +11482,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heslo se nezměnilo."
-          }
-        }
-      }
-    },
-    "The profile sets up Calendar and Reminders on this device, password included. Allow the download in Safari, then install it in Settings › Profile Downloaded." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profil nastaví Kalendář a Připomínky v tomto zařízení i s heslem. V Safari povol stažení a pak ho nainstaluj v Nastavení › Stažený profil."
-          }
-        }
-      }
-    },
-    "The profile sets up Calendar and Reminders on this Mac, password included. Then install it in System Settings › General › Device Management." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profil nastaví Kalendář a Připomínky na tomto Macu včetně hesla. Potom ho nainstaluj v Nastavení systému › Obecné › Správa zařízení."
           }
         }
       }
@@ -11337,6 +11674,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archiv ZIP nejde přečíst."
+          }
+        }
+      }
+    },
+    "Then confirm the profile in System Settings › General › Device Management." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potom profil potvrď v Nastavení systému › Obecné › Správa zařízení."
           }
         }
       }
@@ -11559,6 +11906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tento server neposílá e-maily. O odkaz na nové heslo požádej správce."
+          }
+        }
+      }
+    },
+    "Thunderbird and others, by hand with a password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderbird a další, ručně heslem"
           }
         }
       }
@@ -11933,6 +12290,16 @@
         }
       }
     },
+    "Urgent reminders sound even in silent mode." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naléhavé připomínky zazní i v tichém režimu."
+          }
+        }
+      }
+    },
     "URL" : {
       "localizations" : {
         "cs" : {
@@ -11979,6 +12346,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uživatel"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze"
           }
         }
       }
@@ -12183,6 +12560,16 @@
         }
       }
     },
+    "What Comes Next" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co bude dál"
+          }
+        }
+      }
+    },
     "What the meeting is about (optional)" : {
       "localizations" : {
         "cs" : {
@@ -12319,6 +12706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bez vlastního odkazu ho host dostane od tebe e-mailem."
+          }
+        }
+      }
+    },
+    "Without the content of tasks and notes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez obsahu úkolů a poznámek"
           }
         }
       }
@@ -12535,6 +12932,16 @@
         }
       }
     },
+    "You can still change the calendar when creating an event. Connect Apple Calendar in Synchronization." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Při zakládání události jde kalendář změnit. Apple Kalendář připojíš v Synchronizaci."
+          }
+        }
+      }
+    },
     "You can’t change events in this calendar." : {
       "localizations" : {
         "cs" : {
@@ -12625,6 +13032,26 @@
         }
       }
     },
+    "You see the password only once, right after it is created." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo uvidíš jen jednou, hned po vytvoření."
+          }
+        }
+      }
+    },
+    "You see the password only once. Enter it in the app instead of your account password." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo uvidíš jen jednou. Zadej ho v aplikaci místo hesla k účtu."
+          }
+        }
+      }
+    },
     "Your account and everything that is only yours is deleted from the server right away: lists you do not share, their tasks and files, and your note collections." : {
       "localizations" : {
         "cs" : {
@@ -12641,6 +13068,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tvoje odpověď"
+          }
+        }
+      }
+    },
+    "Your data leaves this Mac. remio first shows the changes not sent yet." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data z Macu zmizí. Neodeslané změny remio napřed ukáže."
           }
         }
       }

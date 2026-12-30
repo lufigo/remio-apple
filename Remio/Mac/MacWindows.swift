@@ -13,6 +13,21 @@ struct WindowPlace: Codable, Hashable {
     var destination: Destination? { place.flatMap(Destination.init(key:)) }
 }
 
+/// Brings the main window forward or opens one. A minimized window is not visible: it comes back rather than another opens
+/// (canBecomeMain is false for a window that is not on screen, so the title bar decides).
+@MainActor func showMainWindow(_ openWindow: OpenWindowAction) {
+    let windows = NSApp.windows.filter { w in
+        let id = w.identifier?.rawValue ?? ""
+        return w.styleMask.contains(.titled) && !(w is NSPanel) && w.contentViewController != nil && !id.contains("Settings") && !id.hasPrefix("note-")
+    }
+    if let w = windows.first(where: \.isVisible) ?? windows.first(where: \.isMiniaturized) {
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        w.makeKeyAndOrderFront(nil)
+    } else {
+        openWindow(value: WindowPlace())
+    }
+}
+
 /// The note in the key window for the Note menu.
 struct NoteMenuContext {
     let node: NoteNode
@@ -129,15 +144,7 @@ struct MacCommands: Commands {
         }
         CommandGroup(before: .windowList) {
             Button("Main Window") {
-                // a minimized window is not visible: bring it back rather than open another
-                // (canBecomeMain is false for a window that is not on screen, so the title bar decides)
-                let windows = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) && $0.contentViewController != nil && $0.identifier?.rawValue.contains("Settings") != true }
-                if let w = windows.first(where: \.isVisible) ?? windows.first(where: \.isMiniaturized) {
-                    if w.isMiniaturized { w.deminiaturize(nil) }
-                    w.makeKeyAndOrderFront(nil)
-                } else {
-                    openWindow(value: WindowPlace())
-                }
+                showMainWindow(openWindow)
             }
             .keyboardShortcut("0")
             Divider()

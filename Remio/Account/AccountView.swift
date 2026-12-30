@@ -15,74 +15,6 @@ struct SettingsButton: View {
 }
 #endif
 
-/// The account and settings sheet (artifact IphoneUcet, IpadUcet): who is signed in, where, the sync state and signing out.
-struct AccountView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let me: Me
-    @State private var signingOut = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    VStack(spacing: 6) {
-                        Text(verbatim: String(me.displayName.prefix(1)).uppercased())
-                            .font(.largeTitle.weight(.semibold)).foregroundStyle(.white)
-                            .frame(width: 72, height: 72).background(Color.accentColor, in: .circle)
-                            .accessibilityHidden(true)
-                        Text(verbatim: me.displayName).font(.title2.weight(.semibold))
-                        if let email = me.email { Text(verbatim: email).foregroundStyle(.secondary) }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                }
-                Section("Account") {
-                    LabeledContent("Sign-in", value: me.oidc && !me.hasPassword ? String(localized: "Sign-in provider") : String(localized: "Email and password"))
-                    if let url = model.serverURL { LabeledContent("Server") { Text(verbatim: ServerAddress.display(url)) } }
-                    if me.role == "admin" { LabeledContent("Role", value: String(localized: "Administrator")) }
-                }
-                SettingsSection(me: model.me ?? me)
-                CalendarSettingsSection(me: model.me ?? me)
-                Section {
-                    NavigationLink { AppPasswordsView() } label: {
-                        Label("Calendar Apps", systemImage: "calendar.badge.checkmark")
-                    }
-                } footer: {
-                    Text("App passwords for Apple Calendar, Reminders and other CalDAV apps.")
-                }
-                Section("Sync") {
-                    LabeledContent("Status") { SyncStatusLabel(state: model.syncState, pending: model.summary.pending) }
-                    LabeledContent("Lists") { Text(model.summary.lists, format: .number) }
-                    LabeledContent("Tasks") { Text(model.summary.tasks, format: .number) }
-                    Button("Sync now") { model.syncNow() }
-                        .disabled(model.syncState == .syncing)
-                }
-                Section {
-                    Button("Sign out") {
-                        signingOut = true
-                        Task { await model.signOut() }
-                    }
-                    .disabled(signingOut)
-                }
-                Section {
-                    NavigationLink("Delete Account") { DeleteAccountView(me: model.me ?? me) }
-                        .foregroundStyle(.red)
-                } footer: {
-                    if let url = model.serverURL {
-                        Link("Privacy Policy", destination: url.appending(path: "privacy"))
-                    }
-                }
-            }
-            .navigationTitle("Settings")
-            .refreshable { model.syncNow() }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-        }
-    }
-}
-
 /// The sync dot (SYNC.md): synced, syncing, N changes waiting, offline or an error.
 struct SyncStatusLabel: View {
     let state: SyncState
@@ -122,63 +54,6 @@ struct SyncStatusLabel: View {
         case .syncing: .accentColor
         case .authRequired, .failed: .red
         }
-    }
-}
-
-
-private struct CalendarSettingsSection: View {
-    let me: Me
-    @State private var failed = false
-
-    var body: some View {
-        Section {
-            CalendarSettingsRows(me: me) { failed = true }
-                .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
-        } header: { Text("Calendar") } footer: {
-            Text("You can still change the calendar when creating an event.")
-        }
-    }
-}
-
-/// Name, the time of all-day reminders, notifications of assigned tasks and the password (artifact IphoneUcet).
-struct SettingsSection: View {
-    @Environment(AppModel.self) private var model
-    let me: Me
-    @State private var name = ""
-    @State private var password = false
-    @State private var failed = false
-
-    var body: some View {
-        Section("Settings") {
-            if me.oidc && !me.hasPassword {
-                LabeledContent("Name") { Text(verbatim: me.displayName) } // the provider owns it (D-075)
-            } else {
-                TextField("Name", text: $name)
-                    .submitLabel(.done)
-                    .onSubmit {
-                        let n = name.trimmingCharacters(in: .whitespaces)
-                        guard !n.isEmpty, n != me.displayName else { return }
-                        save { try await model.updateMe(displayName: n) }
-                    }
-            }
-            DatePicker("All-day reminders", selection: Binding {
-                DateText.timeDate(me.prefs?.allDayTime ?? "09:00") ?? Date()
-            } set: { d in save { try await model.updateMe(allDayTime: DateText.hhmm(d)) } }, displayedComponents: .hourAndMinute)
-            // on one row: on the Section every row would get its own copy
-            .sheet(isPresented: $password) { PasswordSheet(hasPassword: me.hasPassword) }
-            .alert("The change was not saved. Check the connection and try again.", isPresented: $failed) { Button("OK", role: .cancel) {} }
-            Toggle("Notify me of assigned tasks", isOn: Binding { me.prefs?.notifyAssigned ?? true } set: { v in
-                save { try await model.updateMe(notifyAssigned: v) }
-            })
-            if me.hasPassword || me.email != nil {
-                Button(me.hasPassword ? "Change Password" : "Set a Password") { password = true }
-            }
-        }
-        .onAppear { name = me.displayName }
-    }
-
-    private func save(_ work: @escaping () async throws -> Void) {
-        Task { do { try await work() } catch { failed = true } }
     }
 }
 

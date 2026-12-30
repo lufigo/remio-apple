@@ -166,6 +166,20 @@ final class ReminderScheduler {
 
     // MARK: AlarmKit (iOS 26.1+)
 
+    /// Whether urgent reminders may ring as alarms, nil when never asked or the system has no alarms for apps (before iOS 26.1).
+    static var alarmsAllowed: Bool? {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.1, *) {
+            switch AlarmManager.shared.authorizationState {
+            case .authorized: return true
+            case .denied: return false
+            default: return nil
+            }
+        }
+        #endif
+        return nil
+    }
+
     private func alarmsReady(asking: Bool) async -> Bool {
         #if canImport(AlarmKit)
         if #available(iOS 26.1, *) {
