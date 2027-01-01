@@ -15,13 +15,14 @@ enum MacFilePanels {
         try? FileManager.default.copyItem(at: file, to: target)
     }
 
-    /// One file of the given types, nil when cancelled.
-    static func open(_ types: [UTType]) -> URL? {
+    /// Markdown files, folders of them and ZIPs, any number; empty when cancelled.
+    static func openMarkdown() -> [URL] {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = types
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        return panel.runModal() == .OK ? panel.url : nil
+        panel.allowedContentTypes = [.zip] + ["md", "markdown"].compactMap { UTType(filenameExtension: $0) }
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.prompt = String(localized: "Choose")
+        return panel.runModal() == .OK ? panel.urls : []
     }
 }
 #endif

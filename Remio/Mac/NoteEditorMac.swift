@@ -115,6 +115,29 @@ final class MacNoteTextView: NSTextView, NoteTextHost {
     override func paste(_ sender: Any?) { pasteAsPlainText(sender) }
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
 
+    // Markdown files, folders and ZIPs from Finder (D-122); any other drag goes on as before
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + (isEditable ? [.fileURL] : []) }
+
+    private func markdown(_ sender: NSDraggingInfo) -> [URL] {
+        isEditable && controller?.dropMarkdown != nil ? MarkdownDrag.urls(sender.draggingPasteboard) : []
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        markdown(sender).isEmpty ? super.draggingEntered(sender) : .copy
+    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        markdown(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+    }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        markdown(sender).isEmpty ? super.prepareForDragOperation(sender) : true
+    }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = markdown(sender)
+        guard !urls.isEmpty else { return super.performDragOperation(sender) }
+        let at = characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil))
+        controller?.drop(urls, at: at == NSNotFound ? (string as NSString).length : at)
+        return true
+    }
+
     // ⌘B and ⌘I from Format › Font would change the view's attributes; the document's marks change instead
     override func changeFont(_ sender: Any?) {}
     override func underline(_ sender: Any?) { controller?.toggle(.underline) }

@@ -84,7 +84,7 @@ extension APIClient {
     }
 
     /// A request with an octet-stream body or answer, with the same single refresh on 401 as `send`.
-    func raw(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data?) async throws(APIError) -> Data {
+    func raw(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data?, progress: (@Sendable (Int64) -> Void)? = nil) async throws(APIError) -> Data {
         func once() async throws(APIError) -> (Data, Int) {
             var req = URLRequest(url: endpoint(path, query: query))
             req.httpMethod = method
@@ -92,7 +92,7 @@ extension APIClient {
             if let body { req.httpBody = body; req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type") }
             if let t = tokens.load() { req.setValue("Bearer \(t.access)", forHTTPHeaderField: "Authorization") }
             do {
-                let (data, resp) = try await session.data(for: req)
+                let (data, resp) = try await session.data(for: req, delegate: progress.map(UploadProgress.init))
                 return (data, (resp as? HTTPURLResponse)?.statusCode ?? 0)
             } catch { throw .network(error.localizedDescription) }
         }
@@ -107,5 +107,14 @@ extension APIClient {
             throw .server(status: status, code: code)
         }
         return data
+    }
+}
+
+/// Reports the bytes of a request's body as they go out.
+private final class UploadProgress: NSObject, URLSessionTaskDelegate {
+    let report: @Sendable (Int64) -> Void
+    init(_ report: @escaping @Sendable (Int64) -> Void) { self.report = report }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        report(totalBytesSent)
     }
 }

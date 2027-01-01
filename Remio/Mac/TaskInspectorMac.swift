@@ -196,6 +196,8 @@ struct MacTagChips: View {
 /// Lays its children out in rows, wrapping to the next row when one is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    /// Rows end at the right edge.
+    var trailing = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = rows(subviews, width: proposal.width ?? .infinity)
@@ -206,7 +208,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for row in rows(subviews, width: bounds.width) {
-            var x = bounds.minX
+            var x = trailing ? bounds.maxX - row.width : bounds.minX
             for i in row.items {
                 let size = subviews[i].sizeThatFits(.unspecified)
                 subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))

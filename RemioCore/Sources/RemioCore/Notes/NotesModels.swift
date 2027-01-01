@@ -96,6 +96,9 @@ public struct NotesTreeData: Codable, Hashable, Sendable {
     public var nodes: [NoteNode]
     public var shared: [SharedNote]
     public var embeds: Bool
+    /// The server can replace notes by an import and take an import back (D-122).
+    public var importUndo = false
+    enum CodingKeys: String, CodingKey { case collections, nodes, shared, embeds, importUndo = "import_undo" }
 
     public init(collections: [NoteCollection] = [], nodes: [NoteNode] = [], shared: [SharedNote] = [], embeds: Bool = true) {
         self.collections = collections; self.nodes = nodes; self.shared = shared; self.embeds = embeds
@@ -107,6 +110,7 @@ public struct NotesTreeData: Codable, Hashable, Sendable {
         nodes = try c.decodeIfPresent([NoteNode].self, forKey: .nodes) ?? []
         shared = try c.decodeIfPresent([SharedNote].self, forKey: .shared) ?? []
         embeds = try c.decodeIfPresent(Bool.self, forKey: .embeds) ?? true
+        importUndo = try c.decodeIfPresent(Bool.self, forKey: .importUndo) ?? false
     }
 }
 

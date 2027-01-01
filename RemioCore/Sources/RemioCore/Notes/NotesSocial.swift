@@ -104,7 +104,13 @@ public struct NoteImportResult: Codable, Hashable, Sendable {
     public var notes: Int
     public var folders: Int
     public var files: Int
-    public init(notes: Int, folders: Int, files: Int) { self.notes = notes; self.folders = folders; self.files = files }
+    /// What an undo takes back: new notes and folders at the top, and the saved states of replaced notes. Nil from a
+    /// server that cannot undo an import (before D-122).
+    public var created: [String]?
+    public var replaced: [String]?
+    public init(notes: Int, folders: Int, files: Int, created: [String]? = nil, replaced: [String]? = nil) {
+        self.notes = notes; self.folders = folders; self.files = files; self.created = created; self.replaced = replaced
+    }
 }
 
 extension APIClient {
@@ -231,13 +237,25 @@ extension APIClient {
         return try await raw("GET", collection ? "notes/collections/\(id)/markdown" : "notes/nodes/\(id)/markdown", body: nil)
     }
 
-    public func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult {
+    public func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data,
+                               progress: (@Sendable (Int64) -> Void)?) async throws(APIError) -> NoteImportResult {
         try ids(collectionId, parentId)
         guard !data.isEmpty else { throw .server(status: 422, code: "empty") }
         var q = [URLQueryItem(name: "name", value: name)]
         if let parentId { q.append(URLQueryItem(name: "parent_id", value: parentId)) }
-        let bytes = try await raw("POST", "notes/collections/\(collectionId)/import", query: q, body: data)
+        let bytes = try await raw("POST", "notes/collections/\(collectionId)/import", query: q, body: data, progress: progress)
         do { return try JSONDecoder().decode(NoteImportResult.self, from: bytes) } catch { throw .decoding(String(describing: error)) }
+    }
+
+    public func undoImport(collectionId: String, created: [String], replaced: [String]) async throws(APIError) {
+        try ids(collectionId)
+        let _: Empty = try await send("POST", "notes/collections/\(collectionId)/import/undo", body: ["created": created, "replaced": replaced])
+    }
+
+    public func markdownBlocks(_ text: String) async throws(APIError) -> [JSONValue] {
+        struct Blocks: Decodable { let blocks: [JSONValue] }
+        let r: Blocks = try await send("POST", "notes/markdown", body: ["text": text])
+        return r.blocks
     }
 }
 

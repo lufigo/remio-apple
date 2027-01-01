@@ -4,6 +4,284 @@
     "" : {
 
     },
+    "%@ is empty" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ je prázdný"
+          }
+        }
+      }
+    },
+    "%@ is larger than 2 MB" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ je větší než 2 MB"
+          }
+        }
+      }
+    },
+    "%lld files were skipped:" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld soubory se přeskočily:"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld souborů se přeskočilo:"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld soubor se přeskočil:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld souborů se přeskočilo:"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file was skipped:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files were skipped:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes imported into the collection %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@ do kolekce %2$@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámky naimportované"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámek naimportovaných"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámka naimportovaná"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámek naimportovaných"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@ into the collection %2$@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg note imported"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg notes imported"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes imported into the folder %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@ do složky %2$@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámky naimportované"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámek naimportovaných"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámka naimportovaná"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg poznámek naimportovaných"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@ into the folder %2$@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg note imported"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg notes imported"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld properties" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vlastnosti"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vlastností"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vlastnost"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vlastností"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld property"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld properties"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld skipped" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "přeskočí se %lld"
+          }
+        }
+      }
+    },
     "(you)" : {
       "localizations" : {
         "cs" : {
@@ -1599,6 +1877,16 @@
         }
       }
     },
+    "Add Files or a Folder…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat soubory nebo složku…"
+          }
+        }
+      }
+    },
     "Add Link" : {
       "localizations" : {
         "cs" : {
@@ -1956,16 +2244,6 @@
         }
       }
     },
-    "An .md file or a ZIP, you choose the collection" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soubor .md nebo ZIP, vybereš kolekci"
-          }
-        }
-      }
-    },
     "An account with this email already exists." : {
       "localizations" : {
         "cs" : {
@@ -1997,12 +2275,42 @@
         }
       }
     },
+    "An import needs a connection. Nothing was imported and the files stay chosen." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import potřebuje připojení. Nic se nenaimportovalo, soubory zůstaly vybrané."
+          }
+        }
+      }
+    },
+    "An import takes at most 2000 notes and 64 MB. Split the files into several parts." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najednou jde importovat nejvýš 2000 poznámek a 64 MB. Rozděl soubory na víc částí."
+          }
+        }
+      }
+    },
     "An urgent reminder rings like an alarm until you confirm it." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Naléhavá připomínka zvoní jako budík, dokud ji nepotvrdíš."
+          }
+        }
+      }
+    },
+    "and %lld more" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a další: %lld"
           }
         }
       }
@@ -2093,6 +2401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Kalendář a Připomínky"
+          }
+        }
+      }
+    },
+    "Apply to all (%lld)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použít pro všechny (%lld)"
           }
         }
       }
@@ -2203,6 +2521,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "V čase události"
+          }
+        }
+      }
+    },
+    "Attach as File" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit jako přílohu"
+          }
+        }
+      }
+    },
+    "Attach as Files" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit jako přílohy"
           }
         }
       }
@@ -2753,6 +3091,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zrušit"
+          }
+        }
+      }
+    },
+    "Cancel Import" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit import"
           }
         }
       }
@@ -4053,6 +4401,16 @@
         }
       }
     },
+    "Destination" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cíl"
+          }
+        }
+      }
+    },
     "Detail" : {
       "localizations" : {
         "cs" : {
@@ -4421,6 +4779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prázdné"
+          }
+        }
+      }
+    },
+    "Empty, will be skipped" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prázdný, přeskočí se"
           }
         }
       }
@@ -4999,6 +5367,26 @@
         }
       }
     },
+    "Files" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubory"
+          }
+        }
+      }
+    },
+    "Files, folders or a ZIP, you choose the destination" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubory, složky nebo ZIP, cíl si vybereš"
+          }
+        }
+      }
+    },
     "Fill in the email of your account first." : {
       "localizations" : {
         "cs" : {
@@ -5065,6 +5453,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Označeno"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka"
+          }
+        }
+      }
+    },
+    "Folder Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název složky"
           }
         }
       }
@@ -5651,6 +6059,26 @@
         }
       }
     },
+    "Import as New Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat jako novou poznámku"
+          }
+        }
+      }
+    },
+    "Import as New Notes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat jako nové poznámky"
+          }
+        }
+      }
+    },
     "Import Events" : {
       "localizations" : {
         "cs" : {
@@ -5671,6 +6099,16 @@
         }
       }
     },
+    "Import Into" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat do"
+          }
+        }
+      }
+    },
     "Import Markdown" : {
       "localizations" : {
         "cs" : {
@@ -5687,6 +6125,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importovat Markdown…"
+          }
+        }
+      }
+    },
+    "Import Metadata" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat metadata"
           }
         }
       }
@@ -5753,12 +6201,178 @@
         }
       }
     },
+    "Imported %lld of %lld notes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naimportováno %1$lld z %2$lld poznámek"
+          }
+        }
+      }
+    },
+    "Importing %lld notes" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importují se %lld poznámky"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámek"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámka"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámek"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld note"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld notes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Importing %lld notes…" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importují se %lld poznámky…"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámek…"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámka…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importuje se %lld poznámek…"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld note…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld notes…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Import…" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importovat…"
+          }
+        }
+      }
+    },
+    "in %lld subfolders" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ve %lld podsložkách"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "v %lld podsložkách"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "v %lld podsložce"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "v %lld podsložkách"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld subfolder"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld subfolders"
+                }
+              }
+            }
           }
         }
       }
@@ -5893,6 +6507,16 @@
         }
       }
     },
+    "in the folder %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ve složce %@"
+          }
+        }
+      }
+    },
     "in the list %@" : {
       "localizations" : {
         "cs" : {
@@ -5949,6 +6573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informace pro podporu"
+          }
+        }
+      }
+    },
+    "Insert Text into the Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vložit text do poznámky"
           }
         }
       }
@@ -6117,6 +6751,16 @@
         }
       }
     },
+    "It will be created %@." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvoří se %@."
+          }
+        }
+      }
+    },
     "Italic" : {
       "localizations" : {
         "cs" : {
@@ -6207,6 +6851,16 @@
         }
       }
     },
+    "Keep Both" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponechat obě"
+          }
+        }
+      }
+    },
     "Keep Editing" : {
       "localizations" : {
         "cs" : {
@@ -6233,6 +6887,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jazyk"
+          }
+        }
+      }
+    },
+    "Larger than 2 MB, will be skipped" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Větší než 2 MB, přeskočí se"
           }
         }
       }
@@ -6637,6 +7301,16 @@
         }
       }
     },
+    "Markdown Import" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Markdownu"
+          }
+        }
+      }
+    },
     "Maybe" : {
       "localizations" : {
         "cs" : {
@@ -6743,6 +7417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lišta a spuštění"
+          }
+        }
+      }
+    },
+    "Metadata" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadata"
           }
         }
       }
@@ -7054,6 +7738,16 @@
         }
       }
     },
+    "New Folder…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová složka…"
+          }
+        }
+      }
+    },
     "New from Template" : {
       "localizations" : {
         "cs" : {
@@ -7136,6 +7830,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nové heslo"
+          }
+        }
+      }
+    },
+    "New properties are added to the whole collection %@." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové vlastnosti se přidají do celé kolekce %@."
           }
         }
       }
@@ -7492,6 +8196,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Žádné zmínky"
+          }
+        }
+      }
+    },
+    "No metadata" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez metadat"
           }
         }
       }
@@ -7873,6 +8587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Příštích 90 dní nic není."
+          }
+        }
+      }
+    },
+    "Nothing was imported" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic se nenaimportovalo"
           }
         }
       }
@@ -8679,6 +9403,16 @@
         }
       }
     },
+    "Preparing the files…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připravují se soubory…"
+          }
+        }
+      }
+    },
     "Press keys…" : {
       "localizations" : {
         "cs" : {
@@ -9325,6 +10059,16 @@
         }
       }
     },
+    "Replace" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahradit"
+          }
+        }
+      }
+    },
     "Replace Link" : {
       "localizations" : {
         "cs" : {
@@ -9351,6 +10095,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vyměnit odkaz?"
+          }
+        }
+      }
+    },
+    "Replacing overwrites its text. The previous version stays in its history." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrazení přepíše její text. Předchozí verze zůstane v historii."
           }
         }
       }
@@ -9887,6 +10641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poslat ověřovací odkaz znovu"
+          }
+        }
+      }
+    },
+    "Sending to the server, %@ of %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odesílá se na server, %1$@ z %2$@"
           }
         }
       }
@@ -10472,6 +11236,16 @@
         }
       }
     },
+    "Skip" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přeskočit"
+          }
+        }
+      }
+    },
     "Snooze" : {
       "localizations" : {
         "cs" : {
@@ -11013,6 +11787,16 @@
         }
       }
     },
+    "That is too much at once" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je toho moc najednou"
+          }
+        }
+      }
+    },
     "That is too much to import at once." : {
       "localizations" : {
         "cs" : {
@@ -11275,6 +12059,16 @@
         }
       }
     },
+    "The file cannot be read." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor nejde přečíst."
+          }
+        }
+      }
+    },
     "The file could not be downloaded." : {
       "localizations" : {
         "cs" : {
@@ -11405,6 +12199,26 @@
         }
       }
     },
+    "The new note is made %@." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová poznámka vznikne %@."
+          }
+        }
+      }
+    },
+    "The new notes are made %@." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové poznámky vzniknou %@."
+          }
+        }
+      }
+    },
     "The note will read as it did then, for everyone. Its current text is kept in the history." : {
       "localizations" : {
         "cs" : {
@@ -11482,6 +12296,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heslo se nezměnilo."
+          }
+        }
+      }
+    },
+    "the place has a note of this name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stejný název už ve složce je"
+          }
+        }
+      }
+    },
+    "The server cannot be reached" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný"
           }
         }
       }
@@ -11597,6 +12431,16 @@
         }
       }
     },
+    "The server is saving the notes…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server ukládá poznámky…"
+          }
+        }
+      }
+    },
     "The server refused it (%@)." : {
       "localizations" : {
         "cs" : {
@@ -11664,6 +12508,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poskytovatel přihlášení přihlášení zamítl. Požádej správce, aby tvůj účet povolil."
+          }
+        }
+      }
+    },
+    "The text goes into “%@” where you dropped the file." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text se vloží do poznámky „%@“ na místo puštění."
+          }
+        }
+      }
+    },
+    "The YAML header becomes properties" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hlavička YAML se převede na vlastnosti"
+          }
+        }
+      }
+    },
+    "The YAML header is left out, only the text of the note is imported." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hlavička YAML se přeskočí, naimportuje se jen text poznámky."
           }
         }
       }
@@ -12170,6 +13044,16 @@
         }
       }
     },
+    "Undo Import" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrátit import"
+          }
+        }
+      }
+    },
     "Unflag" : {
       "localizations" : {
         "cs" : {
@@ -12570,6 +13454,26 @@
         }
       }
     },
+    "What should be done with %@?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co udělat se souborem %@?"
+          }
+        }
+      }
+    },
+    "What should be done with %lld files?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co udělat se soubory (%lld)?"
+          }
+        }
+      }
+    },
     "What the meeting is about (optional)" : {
       "localizations" : {
         "cs" : {
@@ -12666,6 +13570,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "bude požádán"
+          }
+        }
+      }
+    },
+    "Will Be Created" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nově se založí"
+          }
+        }
+      }
+    },
+    "Will Be Used" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použijí se"
           }
         }
       }
@@ -13118,6 +14042,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tvoje úkoly a plány na tebe čekají."
+          }
+        }
+      }
+    },
+    "“%@” already exists %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámka „%1$@“ už %2$@ je"
           }
         }
       }

@@ -597,7 +597,7 @@ public struct NoteEdits {
     }
 
     /// Copies a whole subtree to child number `index` of `parent`.
-    private func insertNode(_ parent: [Int], _ index: Int, _ node: XNode) throws {
+    func insertNode(_ parent: [Int], _ index: Int, _ node: XNode) throws {
         switch node {
         case .el(let e):
             try doc.insertElement(fragment: Self.frag, path: u(parent), index: UInt32(index), tag: e.tag, attrs: attrs(e.attrs))

@@ -292,9 +292,27 @@ public final class NotesStore {
     public func importMarkdown(into collectionId: String, parent: String?, name: String, data: Data) async -> NoteImportResult? {
         var result: NoteImportResult?
         await write { () async throws(APIError) in
-            result = try await service.importMarkdown(collectionId: collectionId, parentId: parent, name: name, data: data)
+            result = try await service.importMarkdown(collectionId: collectionId, parentId: parent, name: name, data: data, progress: nil)
         }
         return result
+    }
+
+    /// The same for the Mac's import sheet and drops, which show their own progress and errors (D-122).
+    /// `arriving` runs between the server's answer and the reload that brings the new notes in.
+    public func sendImport(_ archive: Data, into collectionId: String, parent: String?, progress: @escaping @Sendable (Int64) -> Void,
+                           arriving: () -> Void) async throws(APIError) -> NoteImportResult {
+        let r = try await service.importMarkdown(collectionId: collectionId, parentId: parent, name: "import.zip", data: archive, progress: progress)
+        arriving()
+        await refresh()
+        return r
+    }
+
+    /// Takes an import back; says whether the server did.
+    @discardableResult
+    public func undoImport(_ r: NoteImportResult, in collectionId: String) async -> Bool {
+        await write { () async throws(APIError) in
+            try await service.undoImport(collectionId: collectionId, created: r.created ?? [], replaced: r.replaced ?? [])
+        }
     }
 
     /// Templates the user may make notes from: notes marked as templates in collections they can write to.

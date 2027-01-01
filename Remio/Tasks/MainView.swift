@@ -197,7 +197,7 @@ struct UndoBar: View {
                 #if os(macOS)
                 // MacPoznamkySmazano: a dark panel, the bin, the message and "Undo ⌘Z"; ⌘Z is the window's Edit › Undo
                 HStack(spacing: 14) {
-                    Image(systemName: "trash")
+                    Image(systemName: offer.symbol)
                     Text(verbatim: offer.message)
                     Button { model.undoLast() } label: {
                         Text("Undo") + Text(verbatim: " ⌘Z")
@@ -232,7 +232,11 @@ struct UndoBar: View {
                 #endif
             }
         }
+        #if os(macOS)
+        .animation(.settle(0.3), value: model.undo) // without movement the transition is a fade alone
+        #else
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.undo)
+        #endif
     }
 }
 

@@ -13,6 +13,8 @@ struct NoteListView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    @Environment(MarkdownImporter.self) private var importer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #endif
     @Environment(AppModel.self) private var model
     @State private var query = ""
@@ -94,7 +96,11 @@ struct NoteListView: View {
             let count = scope == .mentions ? store.mentionItems.count : store.tree?.notes(in: scope).count ?? 0
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: searching ? String(localized: "Search") : title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                if let busy = importer.busy, busy.origin == .list, !searching {
+                    Text("Importing \(busy.notes) notes…").font(.system(size: 11)).foregroundStyle(.secondary)
+                } else {
                 (Text("\(searching ? found.notes : count) notes") + (searching && found.tasks > 0 ? Text(verbatim: ", ") + Text("\(found.tasks) tasks") : Text(verbatim: ""))).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
             }
             .padding(.leading, 20).padding(.trailing, 72).padding(.top, 10)
             .ignoresSafeArea(.container, edges: .top)
@@ -134,6 +140,11 @@ struct NoteListView: View {
 
     private var notesList: some View {
         let items = scope == .mentions ? store.mentionItems : store.tree?.notes(in: scope) ?? []
+        #if os(macOS)
+        let arrived: [String: Int] = importer.before.map { old in
+            Dictionary(uniqueKeysWithValues: items.map(\.id).filter { !old.contains($0) }.enumerated().map { ($1, $0) })
+        } ?? [:]
+        #endif
         return List(selection: $selection) {
             ForEach(NoteDateGroup.sections(items, now: .now, calendar: .current), id: \.0) { group, notes in
                 Section {
@@ -141,6 +152,7 @@ struct NoteListView: View {
                         NoteRow(item: item, showLocation: sizeClass != .compact)
                             .tag(item.id)
                             #if os(macOS)
+                            .modifier(ImportedRow(order: arrived[item.id]))
                             .listRowSeparator(.hidden)
                             #endif
                             #if os(iOS)
@@ -166,6 +178,9 @@ struct NoteListView: View {
         #if os(macOS)
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
+        // the rows that were there make room for imported ones; every other change of the list is immediate
+        .animation(importer.before == nil || reduceMotion ? nil : .settle(0.25), value: items.map(\.id))
+        .modifier(ListDrop(drop: newNotePlace.map { p in { actions.dropped?($0, ImportTarget(collectionId: p.collection, parentId: p.parent)) } }))
         #else
         .groupedList()
         #endif
@@ -545,6 +560,9 @@ struct NoteDetailView: View {
             editor.loadFile = { [weak e] id in await e?.file(id) }
             editor.openNote = { id in actions.open(id) }
             editor.openBlock = { p in openBlock(p) }
+            #if os(macOS)
+            editor.dropMarkdown = { urls in Task { await dropMarkdown(urls) } }
+            #endif
             if let document { e.follow(document) }
             await e.load()
         }
@@ -649,6 +667,33 @@ struct NoteDetailView: View {
         }
         editor.sheetClosed()
     }
+
+    #if os(macOS)
+    /// Markdown dropped into the text: a note of its own, its text here, or an attachment (D-122).
+    private func dropMarkdown(_ urls: [URL]) async {
+        let tree = store.tree, node = tree?.node(noteId)
+        let target = node.flatMap { n in
+            tree?.collection(n.collectionId)?.canEdit == true && actions.dropped != nil ? ImportTarget(collectionId: n.collectionId, parentId: n.parentId) : nil
+        }
+        let place = target.map { MarkdownImporter().placePhrase($0, tree) }
+        let answer = await NoteTextDrop.ask(urls, note: displayTitle(node?.title ?? tree?.shared(noteId)?.title ?? ""), place: place,
+                                            canInsert: tree?.data.importUndo == true, on: (editor.host as? NSView)?.window)
+        switch answer {
+        case .importNotes: if let target { actions.dropped?(urls, target) }
+        case .attach: await uploadFiles(urls)
+        case .insertText:
+            let url = urls[0]
+            guard let s = await Task.detached(operation: { try? MarkdownSource.read(url) }).value, let note = s.notes.first else {
+                extras?.problem = "The file cannot be read."
+                return
+            }
+            let text = MarkdownText.split(String(decoding: note.data, as: UTF8.self)).body
+            do throws(APIError) { editor.insertBlocks(try await store.service.markdownBlocks(text)) }
+            catch { extras?.problem = NoteTransfer.message(error) }
+        case nil: break
+        }
+    }
+    #endif
 
     private func uploadFiles(_ urls: [URL]) async {
         guard let extras else { return }
