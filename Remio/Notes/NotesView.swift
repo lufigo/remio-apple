@@ -37,7 +37,11 @@ struct NotesView: View {
     @State private var moving: NoteNode?
     @State private var sharing: ShareTarget?
     @State private var exported: ExportedFile?
+    #if os(macOS)
+    @State private var importer = MarkdownImporter()
+    #else
     @State private var importing: ImportTarget?
+    #endif
     @State private var notice: LocalizedStringResource?
     /// This window's hold on the note it shows: a note open in another Mac window stays open (D-082).
     @State private var viewer = UUID().uuidString
@@ -194,13 +198,8 @@ struct NotesView: View {
             exported = nil
             MacFilePanels.save(f.url)
         }
-        .onChange(of: importing?.id) {
-            guard let target = importing else { return }
-            importing = nil
-            if let url = MacFilePanels.open(NoteTransfer.importTypes) {
-                Task { await importFile(url, into: target) }
-            }
-        }
+        .markdownImport(importer, store: store)
+        .environment(importer)
         #endif
         .alert(Text(notice ?? ""), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK", role: .cancel) {}
@@ -208,9 +207,11 @@ struct NotesView: View {
         .onChange(of: prompt?.id) { promptText = prompt?.initial ?? "" }
     }
 
+    #if os(iOS)
     private func importFile(_ url: URL, into target: ImportTarget) async {
         notice = await NoteTransfer.importFile(store, url, into: target)
     }
+    #endif
 
     private var errorTitle: LocalizedStringResource { store.error == "network" ? "No connection" : "Not saved" }
 
@@ -247,7 +248,13 @@ struct NotesView: View {
                     catch { notice = NoteTransfer.message(error) }
                 }
             },
-            importInto: { importing = $0 },
+            importInto: {
+                #if os(macOS)
+                importer.choose(into: $0)
+                #else
+                importing = $0
+                #endif
+            },
             fromTemplate: { template, parent in
                 Task {
                     if let id = await store.fromTemplate(template, parent: parent) {
@@ -282,7 +289,12 @@ struct NotesView: View {
                     }
                 }
             },
-            copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } })
+            copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } },
+            dropped: { [model] urls, target in
+                #if os(macOS)
+                importer.drop(urls, into: target, from: .list, store: store, model: model)
+                #endif
+            })
     }
 
     /// Shows what Search Everywhere asked for: a folder as the list, a note in its place. Waits for the tree.
@@ -332,6 +344,8 @@ struct NoteActions {
     var deleteCollection: (NoteCollection) -> Void
     /// The note's address on the web (`#/notes/<id>`) to the clipboard; it opens only for those who may read it.
     var copyLink: ((NoteNode) -> Void)? = nil
+    /// Markdown dropped on the Mac into the list or an open note (D-122).
+    var dropped: (([URL], ImportTarget) -> Void)? = nil
 }
 
 /// The web address of a note on this server, nil without a server.
@@ -383,6 +397,10 @@ struct NotesSidebar: View {
     @State private var folded: Set<String> = []
     @State private var opened: Set<String> = []
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #if os(macOS)
+    @Environment(AppModel.self) private var model
+    @Environment(MarkdownImporter.self) private var importer
+    #endif
 
     private var compact: Bool { sizeClass == .compact }
 
@@ -416,7 +434,11 @@ struct NotesSidebar: View {
                             TreeRow(title: Text(verbatim: c.name), symbol: "folder.fill", color: Color(hex: c.color), badge: compact,
                                     count: tree.noteCount(.collection(c.id)),
                                     disclosure: tree.folders(c.id, nil).isEmpty ? nil : open,
-                                    toggle: { toggle(&folded, c.id) })
+                                    toggle: { toggle(&folded, c.id) }, place: ImportTarget(collectionId: c.id, parentId: nil).id)
+                                #if os(macOS)
+                                .modifier(folderDrop(ImportTarget(collectionId: c.id, parentId: nil), canEdit: c.canEdit,
+                                                     open: open || tree.folders(c.id, nil).isEmpty ? nil : { folded.remove(c.id) }))
+                                #endif
                         }
                         .contextMenu { collectionMenu(c) }
                         if open { folderRows(tree, c.id, nil, depth: 1) }
@@ -502,6 +524,12 @@ struct NotesSidebar: View {
         return SyncStatusLabel(state: state, pending: 0).font(.caption)
     }
 
+    #if os(macOS)
+    private func folderDrop(_ target: ImportTarget, canEdit: Bool, open: (() -> Void)?) -> FolderDrop {
+        FolderDrop(canEdit: canEdit, drop: { importer.drop($0, into: target, from: .sidebar, store: store, model: model) }, open: open)
+    }
+    #endif
+
     private func toggle(_ set: inout Set<String>, _ id: String) {
         if set.contains(id) { set.remove(id) } else { set.insert(id) }
     }
@@ -513,7 +541,11 @@ struct NotesSidebar: View {
                 TreeRow(title: Text(verbatim: f.title), symbol: "folder", color: f.color.map { Color(hex: $0) } ?? .secondary, badge: false,
                         count: tree.noteCount(.folder(f.id)),
                         disclosure: tree.folders(collectionId, f.id).isEmpty ? nil : open,
-                        toggle: { toggle(&opened, f.id) }, depth: depth)
+                        toggle: { toggle(&opened, f.id) }, depth: depth, place: ImportTarget(collectionId: collectionId, parentId: f.id).id)
+                    #if os(macOS)
+                    .modifier(folderDrop(ImportTarget(collectionId: collectionId, parentId: f.id), canEdit: tree.canEdit(f.id),
+                                         open: open || tree.folders(collectionId, f.id).isEmpty ? nil : { opened.insert(f.id) }))
+                    #endif
             }
             .contextMenu { NodeMenu(node: f, store: store, actions: actions) }
             if open { folderRows(tree, collectionId, f.id, depth: depth + 1) }
@@ -562,21 +594,28 @@ struct TreeRow: View {
     var disclosure: Bool? = nil
     var toggle: () -> Void = {}
     var depth = 0
+    /// The place an import may go to (`ImportTarget.id`): it shows the import's progress and its end.
+    var place: String?
     @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 28
     #if os(macOS)
+    @Environment(MarkdownImporter.self) private var importer: MarkdownImporter?
+    @Environment(\.dropTargeted) private var targeted
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Places with nothing to open (Mentions, Shared with Me, Trash) start at the edge, not under the arrow.
     private static let flushTop = true
     private static let disclosureHeight: CGFloat = 20
+    private var arrow: Color { targeted ? .white : .secondary }
     #else
     private static let flushTop = false
     private static let disclosureHeight: CGFloat = 28
+    private var arrow: Color { .secondary }
     #endif
 
     var body: some View {
         HStack(spacing: 10) {
             if let open = disclosure {
                 Button(action: toggle) {
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color.secondary)
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(arrow)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         // the arrow is small: its click area is 4 points larger all round than the place it takes
                         .frame(width: 26, height: Self.disclosureHeight + 8).contentShape(.rect)
@@ -595,12 +634,35 @@ struct TreeRow: View {
                     .background(color, in: .rect(cornerRadius: icon * 0.26))
                     .accessibilityHidden(true)
             } else {
+                #if os(macOS)
+                let pulses = importer?.pulse.place == place && place != nil ? importer?.pulse.count ?? 0 : 0
+                Image(systemName: symbol).foregroundStyle(targeted ? .white : color).frame(width: 24).accessibilityHidden(true)
+                    .keyframeAnimator(initialValue: 1.0, trigger: pulses) { icon, scale in
+                        icon.scaleEffect(reduceMotion ? 1 : scale)
+                    } keyframes: { _ in
+                        // one beat as the import lands: up in 100 ms, back in 150
+                        CubicKeyframe(1.18, duration: 0.1)
+                        CubicKeyframe(1, duration: 0.15)
+                    }
+                #else
                 Image(systemName: symbol).foregroundStyle(color).frame(width: 24).accessibilityHidden(true)
+                #endif
             }
             title.lineLimit(1)
             Spacer()
+            #if os(macOS)
+            if let busy = importer?.busy, busy.origin == .sidebar, busy.place == place {
+                ProgressView().controlSize(.mini).accessibilityLabel(Text("Importing \(busy.notes) notes…"))
+            } else {
+                Text(count, format: .number).foregroundStyle(targeted ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)).monospacedDigit()
+            }
+            #else
             Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+            #endif
         }
+        #if os(macOS)
+        .foregroundStyle(targeted ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        #endif
         .padding(.leading, CGFloat(depth) * 18)
     }
 }

@@ -254,9 +254,11 @@ final class FakeNotes: NotesService, @unchecked Sendable {
     var mentioned: [NoteMention] = []
     func noteMentions() async throws(APIError) -> [NoteMention] { lock.withLock { mentioned } }
     func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data { try step("export"); return Data() }
-    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult {
+    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data, progress: (@Sendable (Int64) -> Void)?) async throws(APIError) -> NoteImportResult {
         try step("import \(name)"); return NoteImportResult(notes: 1, folders: 0, files: 0)
     }
+    func undoImport(collectionId: String, created: [String], replaced: [String]) async throws(APIError) { try step("undo import \(created) \(replaced)") }
+    func markdownBlocks(_ text: String) async throws(APIError) -> [JSONValue] { try step("markdown"); return [] }
 }
 
 private actor MemoryCache: NotesTreeCache {

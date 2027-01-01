@@ -40,6 +40,8 @@ final class NoteEditorController: NSObject {
     /// The first line, which names the note.
     private(set) var title = ""
     var showFormat = false
+    /// Markdown files were dropped into the text; the note screen asks what to do with them.
+    @ObservationIgnored var dropMarkdown: (([URL]) -> Void)?
     /// What the attach and mention buttons ask the note screen to pick; the insert goes where the caret was.
     var request: NoteInsertRequest?
     /// Space under the title for the property pills.
@@ -423,6 +425,19 @@ final class NoteEditorController: NSObject {
         let at = caret.flatMap { flow.offset(of: $0) }
         show(flow, select: at)
         if let at { insertAt = NSRange(location: at, length: 0) }
+    }
+
+    /// Blocks of imported Markdown at the remembered place.
+    func insertBlocks(_ blocks: [JSONValue]) {
+        guard editable, let caret = edits({ $0.insertBlocks(blocks, at: insertAt.location) }) ?? nil else { return }
+        let flow = currentFlow()
+        show(flow, select: flow.offset(of: caret))
+    }
+
+    /// Markdown files dropped into the text (the Mac); what comes of them goes where they were dropped.
+    func drop(_ urls: [URL], at offset: Int) {
+        insertAt = NSRange(location: offset, length: 0)
+        dropMarkdown?(urls)
     }
 
     /// Files dropped or pasted at the caret: they go where the caret is now.

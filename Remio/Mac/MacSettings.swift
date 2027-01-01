@@ -458,25 +458,26 @@ private struct ReminderSettings: View {
 private struct NotesSettings: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @State private var busy = false
-    @State private var notice: LocalizedStringResource?
+    @State private var importer = MarkdownImporter()
 
     var body: some View {
+        if let store = model.notes { content.markdownImport(importer, store: store) } else { content }
+    }
+
+    private var content: some View {
         Form {
             if let store = model.notes {
                 let targets = (store.tree?.collections ?? []).filter(\.canEdit)
                 Section {
                     LabeledContent {
-                        if busy { ProgressView().controlSize(.small) }
-                        Menu("Import…") {
-                            Section("Import into") {
-                                ForEach(targets) { c in Button { pick(store, c.id) } label: { Text(verbatim: c.name) } }
-                            }
+                        if importer.running { ProgressView().controlSize(.small) }
+                        Button("Import…") {
+                            if let c = targets.first { importer.choose(into: ImportTarget(collectionId: c.id, parentId: nil), from: .settings) }
                         }
-                        .fixedSize().disabled(busy || targets.isEmpty)
+                        .disabled(importer.running || targets.isEmpty)
                     } label: {
                         Text("Import Markdown")
-                        Text("An .md file or a ZIP, you choose the collection")
+                        Text("Files, folders or a ZIP, you choose the destination")
                     }
                     LabeledContent {
                         Text(store.trash.collections.count + store.trash.nodes.count, format: .number)
@@ -497,16 +498,6 @@ private struct NotesSettings: View {
         .formStyle(.grouped)
         .frame(height: 190)
         .task { await model.notes?.refresh() }
-        .alert(Text(notice ?? ""), isPresented: Binding { notice != nil } set: { if !$0 { notice = nil } }) { Button("OK", role: .cancel) {} }
-    }
-
-    private func pick(_ store: NotesStore, _ collection: String) {
-        guard let url = MacFilePanels.open(NoteTransfer.importTypes) else { return }
-        busy = true
-        Task {
-            notice = await NoteTransfer.importFile(store, url, into: ImportTarget(collectionId: collection, parentId: nil))
-            busy = false
-        }
     }
 }
 

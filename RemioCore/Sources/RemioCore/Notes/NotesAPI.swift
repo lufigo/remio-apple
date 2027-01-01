@@ -49,7 +49,12 @@ public protocol NotesService: Sendable {
     func noteMentions() async throws(APIError) -> [NoteMention]
     /// Markdown of a note (a ZIP when it has files) or of a whole collection (always a ZIP).
     func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data
-    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult
+    /// `progress` gets the bytes sent so far.
+    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data, progress: (@Sendable (Int64) -> Void)?) async throws(APIError) -> NoteImportResult
+    /// Sends what an import created to the trash and gives replaced notes their former text (D-122).
+    func undoImport(collectionId: String, created: [String], replaced: [String]) async throws(APIError)
+    /// Markdown as blocks of a note's document (ProseMirror JSON), without its YAML header.
+    func markdownBlocks(_ text: String) async throws(APIError) -> [JSONValue]
 }
 
 /// Files of notes (25 MB, like attachments of tasks).

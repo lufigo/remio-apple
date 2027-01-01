@@ -486,14 +486,14 @@ final class AppModel {
     }
 
     /// Undo for something outside the synced records (a note or folder in the trash, D-042).
-    func offerUndo(_ message: String, action: @escaping @MainActor () -> Void) {
-        offerUndo(message, [], action: action)
+    func offerUndo(_ message: String, symbol: String = "trash", action: @escaping @MainActor () -> Void) {
+        offerUndo(message, [], symbol: symbol, action: action)
     }
 
     func offerUndo(_ message: String, edits: [Edit]) { offerUndo(message, edits, action: nil) }
 
-    private func offerUndo(_ message: String, _ edits: [Edit], action: (@MainActor () -> Void)? = nil) {
-        undo = UndoOffer(message: message, edits: edits, action: action)
+    private func offerUndo(_ message: String, _ edits: [Edit], symbol: String = "trash", action: (@MainActor () -> Void)? = nil) {
+        undo = UndoOffer(message: message, edits: edits, symbol: symbol, action: action)
         undoTimer?.cancel()
         undoTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
@@ -776,6 +776,7 @@ struct UndoOffer: Identifiable, Equatable {
     let id = UUID()
     let message: String
     let edits: [Edit]
+    var symbol = "trash"
     var action: (@MainActor () -> Void)?
 
     static func == (a: UndoOffer, b: UndoOffer) -> Bool { a.id == b.id }

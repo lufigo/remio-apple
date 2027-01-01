@@ -26,6 +26,7 @@ struct NoteWindowView: View {
     @State private var noteId: String?
     @State private var fresh: String?
     @State private var viewer = UUID().uuidString
+    @State private var importer = MarkdownImporter()
     @State private var info: NoteInfoPanel?
     @State private var sharing: ShareTarget?
     @State private var moving: NoteNode?
@@ -71,6 +72,7 @@ struct NoteWindowView: View {
         .navigationTitle(Text(verbatim: displayTitle(title)))
         .navigationSubtitle(Text(verbatim: location))
         .overlay(alignment: .bottom) { UndoBar() }
+        .markdownImport(importer, store: store)
         .sheet(item: $sharing) { t in NoteShareSheet(store: store, target: t) }
         .sheet(item: $moving) { n in MoveSheet(store: store, node: n) }
         .alert(Text(notice ?? ""), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
@@ -115,7 +117,7 @@ struct NoteWindowView: View {
                     catch { notice = NoteTransfer.message(error) }
                 }
             },
-            importInto: { _ in },
+            importInto: { importer.choose(into: $0) },
             fromTemplate: { template, parent in
                 Task { if let id = await store.fromTemplate(template, parent: parent) { noteId = id } }
             },
@@ -130,7 +132,8 @@ struct NoteWindowView: View {
                 }
             },
             deleteCollection: { _ in },
-            copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } })
+            copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } },
+            dropped: { [model] urls, target in importer.drop(urls, into: target, from: .list, store: store, model: model) })
     }
 }
 #endif
